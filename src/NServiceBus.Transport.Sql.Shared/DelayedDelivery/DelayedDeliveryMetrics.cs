@@ -27,17 +27,17 @@ namespace NServiceBus.Transport.Sql.Shared
         {
             if (moveDuration.Enabled)
             {
-                TagList tags;
-                tags.Add(TransportMeter.DestinationTag, destination);
-                tags.Add(MoveResultTag, "completed");
+                var tags = new TagList
+                {
+                    { TransportMeter.DestinationTag, destination },
+                    { MoveResultTag, "completed" }
+                };
                 moveDuration.Record(duration.TotalSeconds, tags);
             }
 
             if (lag.Enabled)
             {
-                TagList tags;
-                tags.Add(TransportMeter.DestinationTag, destination);
-                lag.Record(lagAfterMove.TotalSeconds, tags);
+                lag.Record(lagAfterMove.TotalSeconds, new TagList { { TransportMeter.DestinationTag, destination } });
             }
         }
 
@@ -48,9 +48,11 @@ namespace NServiceBus.Transport.Sql.Shared
                 return;
             }
 
-            TagList tags;
-            tags.Add(TransportMeter.DestinationTag, destination);
-            tags.Add(MoveResultTag, "lock_not_acquired");
+            var tags = new TagList
+            {
+                { TransportMeter.DestinationTag, destination },
+                { MoveResultTag, "lock_not_acquired" }
+            };
             moveDuration.Record(duration.TotalSeconds, tags);
         }
 
@@ -61,9 +63,11 @@ namespace NServiceBus.Transport.Sql.Shared
                 return;
             }
 
-            TagList tags;
-            tags.Add(TransportMeter.DestinationTag, destination);
-            tags.Add(ErrorTypeTag, exception.GetType().FullName);
+            var tags = new TagList
+            {
+                { TransportMeter.DestinationTag, destination },
+                { ErrorTypeTag, exception.GetType().FullName }
+            };
             moveDuration.Record(duration.TotalSeconds, tags);
         }
 

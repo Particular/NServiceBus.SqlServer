@@ -29,8 +29,7 @@ namespace NServiceBus.Transport.Sql.Shared
                 return;
             }
 
-            TagList tags;
-            tags.Add(TransportMeter.DestinationTag, queue);
+            var tags = new TagList { { TransportMeter.DestinationTag, queue } };
             strandedMessages.Add(1, tags);
         }
 
@@ -43,9 +42,11 @@ namespace NServiceBus.Transport.Sql.Shared
                 return;
             }
 
-            TagList tags;
-            tags.Add(TransportMeter.DestinationTag, queue);
-            tags.Add(SweepTriggerTag, trigger);
+            var tags = new TagList
+            {
+                { TransportMeter.DestinationTag, queue },
+                { SweepTriggerTag, trigger }
+            };
             sweepRequests.Add(1, tags);
         }
 
@@ -56,10 +57,12 @@ namespace NServiceBus.Transport.Sql.Shared
                 return;
             }
 
-            TagList tags;
-            tags.Add(TransportMeter.DestinationTag, queue);
-            tags.Add(ReceiveAnchorTag, sweepReceive ? "sweep" : "highest_received");
-            tags.Add(ReceiveResultTag, result);
+            var tags = new TagList
+            {
+                { TransportMeter.DestinationTag, queue },
+                { ReceiveAnchorTag, sweepReceive ? "sweep" : "highest_received" },
+                { ReceiveResultTag, result }
+            };
             receiveAttempts.Add(1, tags);
         }
 
