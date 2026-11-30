@@ -8,6 +8,14 @@ Competing receivers read the queue table in sequence number order and skip locke
 
 Sequence numbers do not follow commit order. A sender can commit a lower sequence number after a receiver has passed it, and a receive can roll back after the receiver has moved past its row. A receiver that seeks past the head must find those rows again. Receives run concurrently with each other and with the peek, so the position a receive starts from can change while its query runs.
 
+## Definitions
+
+- **Cursor**: the position a receiver seeks from. The adopted cursor holds the highest received row version, a sweep anchor, and a sweep generation under one lock. Receives seek after the highest received row version, or after the sweep anchor while a sweep runs.
+- **Single anchor**: a cursor with one position. Only the peek raises it, and a rollback lowers it. Every receive seeks after it. It has no sweep generation.
+- **Batch**: the receives the receive loop starts after one peek. Each receive takes at most one row. Without a limit, a batch starts one receive per row the peek found.
+- **Free-slot limit**: a batch starts only as many receives as there are idle processing slots.
+- **Max-concurrency limit**: a batch starts at most as many receives as the configured concurrency.
+
 ## Decision
 
 - Each receiver keeps a `ReceiveCursor`. Receives seek after the highest received row version, which receives and peeks move forward. While the queue stays busy, the peek seeks from the same position.
