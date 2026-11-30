@@ -72,7 +72,7 @@ namespace NServiceBus.Transport.Sql.Shared
                 sweepRequested = seekAfter < highestReceivedRowVersion;
                 if (sweepRequested)
                 {
-                    RequestSweep(seekAfter);
+                    RequestSweep(seekAfter, SweepTrigger.Peek);
                 }
                 else
                 {
@@ -97,7 +97,7 @@ namespace NServiceBus.Transport.Sql.Shared
                 sweepRequested = highestReceivedRowVersion > 0;
                 if (sweepRequested)
                 {
-                    RequestSweep(0);
+                    RequestSweep(0, SweepTrigger.HeadSweepInterval);
                 }
             }
 
@@ -119,7 +119,7 @@ namespace NServiceBus.Transport.Sql.Shared
                 sweepRequested = seekAfter < highestReceivedRowVersion;
                 if (sweepRequested)
                 {
-                    RequestSweep(seekAfter);
+                    RequestSweep(seekAfter, SweepTrigger.Rollback);
                 }
             }
 
@@ -143,6 +143,7 @@ namespace NServiceBus.Transport.Sql.Shared
         {
             bool sweepReceive;
             var foundStrandedRow = false;
+            string strandedRowTrigger = null;
             lock (stateLock)
             {
                 sweepReceive = sweepAnchor != NoSweep && usedAnchor.Generation == sweepGeneration;
@@ -151,6 +152,7 @@ namespace NServiceBus.Transport.Sql.Shared
                     foundStrandedRow = receivedRowVersion < highestReceivedRowVersion;
                     if (foundStrandedRow)
                     {
+                        strandedRowTrigger = sweepTrigger;
                         MoveSweepPast(receivedRowVersion.Value);
                     }
                     else
@@ -183,15 +185,16 @@ namespace NServiceBus.Transport.Sql.Shared
             metrics.MessageReceived(queue, anchor, receiveDuration);
             if (foundStrandedRow)
             {
-                metrics.StrandedMessageReceived(queue);
+                metrics.StrandedMessageReceived(queue, strandedRowTrigger);
             }
         }
 
-        void RequestSweep(long seekAfter)
+        void RequestSweep(long seekAfter, string trigger)
         {
             if (seekAfter < sweepAnchor)
             {
                 sweepAnchor = seekAfter;
+                sweepTrigger = trigger;
             }
 
             sweepGeneration++;
@@ -218,6 +221,7 @@ namespace NServiceBus.Transport.Sql.Shared
         readonly Lock stateLock = new();
         long highestReceivedRowVersion;
         long sweepAnchor = NoSweep;
+        string sweepTrigger;
         long sweepGeneration;
     }
 

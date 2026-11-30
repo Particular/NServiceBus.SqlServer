@@ -18,7 +18,7 @@ namespace NServiceBus.Transport.Sql.Shared
             sweepRequests = meter.CreateCounter<long>(SweepRequestsName, "{request}",
                 "Number of times a receiver requested a sweep for rows behind its highest received row version.");
             strandedMessages = meter.CreateCounter<long>(StrandedMessagesName, "{message}",
-                "Number of messages that sweep receives found behind the highest received row version.");
+                "Number of messages that sweep receives found behind the receiver's highest received row version, by the trigger of the sweep.");
         }
 
         /// <param name="queue">The receive address.</param>
@@ -31,14 +31,20 @@ namespace NServiceBus.Transport.Sql.Shared
         /// <param name="duration">Duration of the receive query.</param>
         public void NoMessageReceived(string queue, string anchor, TimeSpan duration) => ReceiveCompleted(queue, anchor, ResultEmpty, duration);
 
-        public void StrandedMessageReceived(string queue)
+        /// <param name="queue">The receive address.</param>
+        /// <param name="trigger">The <see cref="SweepTrigger"/> value of the request that set the sweep anchor.</param>
+        public void StrandedMessageReceived(string queue, string trigger)
         {
             if (!strandedMessages.Enabled)
             {
                 return;
             }
 
-            var tags = new TagList { { TransportMeter.DestinationTag, queue } };
+            var tags = new TagList
+            {
+                { TransportMeter.DestinationTag, queue },
+                { SweepTriggerTag, trigger }
+            };
             strandedMessages.Add(1, tags);
         }
 

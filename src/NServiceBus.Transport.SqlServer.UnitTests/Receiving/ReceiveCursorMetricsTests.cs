@@ -86,7 +86,7 @@ public class ReceiveCursorMetricsTests
     }
 
     [Test]
-    public void WhenASweepReceivesARowBehindTheHighestReceivedRowVersion_ThenAStrandedMessageIsCounted()
+    public void WhenASweepReceivesARowBehindTheHighestReceivedRowVersion_ThenAStrandedMessageIsCountedWithTheTrigger()
     {
         cursor.ReceivedRow(10);
         cursor.RescanFrom(7);
@@ -96,7 +96,61 @@ public class ReceiveCursorMetricsTests
         Assert.Multiple(() =>
         {
             Assert.That(recorder.Recorded(ReceiveDuration, (AnchorTag, "sweep"), (ResultTag, "message")), Has.Count.EqualTo(1));
-            Assert.That(recorder.Sum(StrandedMessages, (QueueTag, "queue")), Is.EqualTo(1));
+            Assert.That(recorder.Sum(StrandedMessages, (QueueTag, "queue"), (TriggerTag, "rollback")), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void WhenAPeekSweepFindsAStrandedRow_ThenItIsCountedForThePeek()
+    {
+        cursor.ReceivedRow(10);
+        cursor.ApplyPeekResult(4);
+
+        cursor.Received(cursor.GetAnchor(), 4);
+
+        Assert.That(recorder.Sum(StrandedMessages, (TriggerTag, "peek")), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void WhenAHeadSweepFindsAStrandedRow_ThenItIsCountedForTheHeadSweep()
+    {
+        cursor.ReceivedRow(10);
+        cursor.SweepFromHead();
+
+        cursor.Received(cursor.GetAnchor(), 2);
+
+        Assert.That(recorder.Sum(StrandedMessages, (TriggerTag, "head_sweep_interval")), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void WhenALowerSweepIsRequested_ThenItsTriggerOwnsTheStrandedRows()
+    {
+        cursor.ReceivedRow(10);
+        cursor.ApplyPeekResult(8);
+        cursor.RescanFrom(5);
+
+        cursor.Received(cursor.GetAnchor(), 5);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(recorder.Sum(StrandedMessages, (TriggerTag, "rollback")), Is.EqualTo(1));
+            Assert.That(recorder.Sum(StrandedMessages, (TriggerTag, "peek")), Is.Zero);
+        });
+    }
+
+    [Test]
+    public void WhenAHigherSweepIsRequested_ThenTheTriggerThatSetTheAnchorOwnsTheStrandedRows()
+    {
+        cursor.ReceivedRow(10);
+        cursor.SweepFromHead();
+        cursor.RescanFrom(7); // does not lower the anchor below the head
+
+        cursor.Received(cursor.GetAnchor(), 6);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(recorder.Sum(StrandedMessages, (TriggerTag, "head_sweep_interval")), Is.EqualTo(1));
+            Assert.That(recorder.Sum(StrandedMessages, (TriggerTag, "rollback")), Is.Zero);
         });
     }
 
@@ -194,10 +248,10 @@ public class ReceiveCursorMetricsTests
         {
             AssertTags(ReceiveDuration, [QueueTag, AnchorTag, ResultTag]);
             AssertTags(SweepRequests, [QueueTag, TriggerTag]);
-            AssertTags(StrandedMessages, [QueueTag]);
+            AssertTags(StrandedMessages, [QueueTag, TriggerTag]);
             Assert.That(recorder.Recorded(ReceiveDuration).Select(m => m.Tags[AnchorTag]).Distinct(), Is.SubsetOf(new[] { "sweep", "highest_received", "none" }));
             Assert.That(recorder.Recorded(ReceiveDuration).Select(m => m.Tags[ResultTag]).Distinct(), Is.SubsetOf(new[] { "message", "empty" }));
-            Assert.That(recorder.Recorded(SweepRequests).Select(m => m.Tags[TriggerTag]).Distinct(),
+            Assert.That(recorder.Recorded(SweepRequests).Concat(recorder.Recorded(StrandedMessages)).Select(m => m.Tags[TriggerTag]).Distinct(),
                 Is.SubsetOf(new[] { "rollback", "peek", "head_sweep_interval" }));
         });
     }
