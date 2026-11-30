@@ -5,7 +5,6 @@ namespace NServiceBus.Transport.Sql.Shared
     using System.Data.Common;
     using System.Threading;
     using System.Threading.Tasks;
-    using Logging;
     using static System.String;
 
     abstract class TableBasedQueue
@@ -36,8 +35,7 @@ namespace NServiceBus.Transport.Sql.Shared
             await using var readerDisposer = reader.ConfigureAwait(false);
             if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                log.Warn($"{nameof(peekCommand)} returned no rows.");
-                return PeekResult.Empty;
+                throw new InvalidOperationException($"The peek query on {qualifiedTableName} returned no rows.");
             }
 
             return new PeekResult(reader.GetInt32(0), reader.GetInt64(1));
@@ -118,6 +116,5 @@ namespace NServiceBus.Transport.Sql.Shared
         string purgeCommand;
         bool isStreamSupported;
 
-        static readonly ILog log = LogManager.GetLogger<TableBasedQueue>();
     }
 }
