@@ -1,5 +1,6 @@
 namespace NServiceBus.Transport.Sql.Shared
 {
+    using System;
     using System.Threading;
 
     /// <summary>
@@ -49,7 +50,8 @@ namespace NServiceBus.Transport.Sql.Shared
         {
             lock (stateLock)
             {
-                return new ReceiveAnchor(sweepAnchor != NoSweep ? sweepAnchor : highestReceivedRowVersion, sweepGeneration);
+                var sweeping = sweepAnchor != NoSweep;
+                return new ReceiveAnchor(sweeping ? sweepAnchor : highestReceivedRowVersion, sweepGeneration, sweeping);
             }
         }
 
@@ -134,7 +136,10 @@ namespace NServiceBus.Transport.Sql.Shared
         /// found a row below it carries on from that row; otherwise the sweep is over. A receive that read the anchor
         /// under an older generation leaves the sweep alone, because a lower sweep was requested while it ran.
         /// </summary>
-        public void Received(ReceiveAnchor usedAnchor, long? receivedRowVersion)
+        /// <param name="usedAnchor">The anchor the receive read before its query.</param>
+        /// <param name="receivedRowVersion">The row version of the received row, or <c>null</c> when the receive found none.</param>
+        /// <param name="receiveDuration">Duration of the receive query, for metrics.</param>
+        public void Received(ReceiveAnchor usedAnchor, long? receivedRowVersion, TimeSpan receiveDuration = default)
         {
             bool sweepReceive;
             var foundStrandedRow = false;
@@ -165,13 +170,17 @@ namespace NServiceBus.Transport.Sql.Shared
                 return;
             }
 
+            var anchor = usedAnchor.FromSweep ? ReceiveAnchorKind.Sweep
+                : anchoringEnabled ? ReceiveAnchorKind.HighestReceived
+                : ReceiveAnchorKind.None;
+
             if (receivedRowVersion is null)
             {
-                metrics.NoMessageReceived(queue, sweepReceive);
+                metrics.NoMessageReceived(queue, anchor, receiveDuration);
                 return;
             }
 
-            metrics.MessageReceived(queue, sweepReceive);
+            metrics.MessageReceived(queue, anchor, receiveDuration);
             if (foundStrandedRow)
             {
                 metrics.StrandedMessageReceived(queue);
@@ -213,7 +222,7 @@ namespace NServiceBus.Transport.Sql.Shared
     }
 
     /// <summary>
-    /// Where a receive seeks from, and the sweep generation the cursor was at when it was read.
+    /// Where a receive seeks from, the sweep generation the cursor was at when it was read, and whether it seeks from the sweep anchor.
     /// </summary>
-    readonly record struct ReceiveAnchor(long SeekAfter, long Generation = 0);
+    readonly record struct ReceiveAnchor(long SeekAfter, long Generation = 0, bool FromSweep = false);
 }

@@ -1,26 +1,35 @@
 namespace NServiceBus.Transport.Sql.Shared
 {
+    using System;
     using System.Diagnostics;
     using System.Diagnostics.Metrics;
 
     /// <summary>
-    /// Counts how the <see cref="ReceiveCursor"/> anchors receives and sweeps for rows behind the highest received row version.
+    /// Records how long receives take, how the <see cref="ReceiveCursor"/> anchors them, and how its sweeps find rows behind the highest received row version.
     /// </summary>
     sealed class ReceiveMetrics
     {
+        /// <param name="meter">The transport's meter.</param>
         public ReceiveMetrics(Meter meter)
         {
-            receiveAttempts = meter.CreateCounter<long>(ReceiveAttemptsName, "{attempt}",
-                "Number of receive attempts, by whether they belonged to the current sweep and whether they received a message.");
+            receiveDuration = meter.CreateHistogram(ReceiveDurationName, "s",
+                "Duration of receive queries, by the anchor they seek from and whether they received a message.",
+                advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = ReceiveDurationBuckets });
             sweepRequests = meter.CreateCounter<long>(SweepRequestsName, "{request}",
-                "Number of times a receiver requested a sweep for rows behind the highest received row version.");
+                "Number of times a receiver requested a sweep for rows behind its highest received row version.");
             strandedMessages = meter.CreateCounter<long>(StrandedMessagesName, "{message}",
                 "Number of messages that sweep receives found behind the highest received row version.");
         }
 
-        public void MessageReceived(string queue, bool sweepReceive) => ReceiveAttempted(queue, sweepReceive, ResultMessage);
+        /// <param name="queue">The receive address.</param>
+        /// <param name="anchor">One of the <see cref="ReceiveAnchorKind"/> values.</param>
+        /// <param name="duration">Duration of the receive query.</param>
+        public void MessageReceived(string queue, string anchor, TimeSpan duration) => ReceiveCompleted(queue, anchor, ResultMessage, duration);
 
-        public void NoMessageReceived(string queue, bool sweepReceive) => ReceiveAttempted(queue, sweepReceive, ResultEmpty);
+        /// <param name="queue">The receive address.</param>
+        /// <param name="anchor">One of the <see cref="ReceiveAnchorKind"/> values.</param>
+        /// <param name="duration">Duration of the receive query.</param>
+        public void NoMessageReceived(string queue, string anchor, TimeSpan duration) => ReceiveCompleted(queue, anchor, ResultEmpty, duration);
 
         public void StrandedMessageReceived(string queue)
         {
@@ -50,9 +59,9 @@ namespace NServiceBus.Transport.Sql.Shared
             sweepRequests.Add(1, tags);
         }
 
-        void ReceiveAttempted(string queue, bool sweepReceive, string result)
+        void ReceiveCompleted(string queue, string anchor, string result, TimeSpan duration)
         {
-            if (!receiveAttempts.Enabled)
+            if (!receiveDuration.Enabled)
             {
                 return;
             }
@@ -60,23 +69,26 @@ namespace NServiceBus.Transport.Sql.Shared
             var tags = new TagList
             {
                 { TransportMeter.DestinationTag, queue },
-                { ReceiveAnchorTag, sweepReceive ? "sweep" : "highest_received" },
+                { ReceiveAnchorTag, anchor },
                 { ReceiveResultTag, result }
             };
-            receiveAttempts.Add(1, tags);
+            receiveDuration.Record(duration.TotalSeconds, tags);
         }
 
-        public const string ReceiveAttemptsName = TransportMeter.InstrumentPrefix + "receive.attempts";
+        public const string ReceiveDurationName = TransportMeter.InstrumentPrefix + "receive.duration";
         public const string SweepRequestsName = TransportMeter.InstrumentPrefix + "sweep.requests";
         public const string StrandedMessagesName = TransportMeter.InstrumentPrefix + "sweep.stranded_messages";
         public const string ReceiveAnchorTag = TransportMeter.TagPrefix + "receive.anchor";
         public const string ReceiveResultTag = TransportMeter.TagPrefix + "receive.result";
         public const string SweepTriggerTag = TransportMeter.TagPrefix + "sweep.trigger";
 
-        const string ResultMessage = "message";
-        const string ResultEmpty = "empty";
+        public const string ResultMessage = "message";
+        public const string ResultEmpty = "empty";
 
-        readonly Counter<long> receiveAttempts;
+        // The semantic conventions' boundaries for database client operations; receives are single-row queries
+        public static readonly double[] ReceiveDurationBuckets = [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10];
+
+        readonly Histogram<double> receiveDuration;
         readonly Counter<long> sweepRequests;
         readonly Counter<long> strandedMessages;
     }
@@ -86,5 +98,12 @@ namespace NServiceBus.Transport.Sql.Shared
         public const string Rollback = "rollback";
         public const string Peek = "peek";
         public const string HeadSweepInterval = "head_sweep_interval";
+    }
+
+    static class ReceiveAnchorKind
+    {
+        public const string Sweep = "sweep";
+        public const string HighestReceived = "highest_received";
+        public const string None = "none";
     }
 }

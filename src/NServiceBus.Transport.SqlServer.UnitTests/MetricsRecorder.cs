@@ -19,6 +19,10 @@ sealed class MetricsRecorder : IMeterFactory
         {
             if (instrument.Meter.Scope == this)
             {
+                lock (instruments)
+                {
+                    instruments[instrument.Name] = instrument;
+                }
                 meterListener.EnableMeasurementEvents(instrument);
             }
         };
@@ -37,6 +41,14 @@ sealed class MetricsRecorder : IMeterFactory
             {
                 return [.. measurements];
             }
+        }
+    }
+
+    public Instrument Instrument(string name)
+    {
+        lock (instruments)
+        {
+            return instruments[name];
         }
     }
 
@@ -71,6 +83,7 @@ sealed class MetricsRecorder : IMeterFactory
     readonly TransportMeter transportMeter;
     readonly MeterListener listener = new();
     readonly List<RecordedMeasurement> measurements = [];
+    readonly Dictionary<string, Instrument> instruments = [];
     Meter meter;
 
     public record RecordedMeasurement(string Meter, string Instrument, double Value, IReadOnlyDictionary<string, object> Tags);

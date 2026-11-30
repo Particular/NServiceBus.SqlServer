@@ -2,6 +2,7 @@ namespace NServiceBus.Transport.Sql.Shared
 {
     using System;
     using System.Data.Common;
+    using System.Diagnostics;
     using System.Threading;
     using System.Threading.Tasks;
 
@@ -20,14 +21,16 @@ namespace NServiceBus.Transport.Sql.Shared
             receiveStarted = true;
 
             var anchor = receiveCursor.GetAnchor();
+            var queryStarted = Stopwatch.GetTimestamp();
             var receiveResult = await inputQueue.TryReceive(connection, transaction, anchor.SeekAfter, cancellationToken).ConfigureAwait(false);
+            var queryDuration = Stopwatch.GetElapsedTime(queryStarted);
 
             if (!receiveResult.IsEmpty)
             {
                 receivedRowVersion = receiveResult.RowVersion;
             }
 
-            receiveCursor.Received(anchor, receivedRowVersion);
+            receiveCursor.Received(anchor, receivedRowVersion, queryDuration);
 
             receiveCountdownEventSignaler.Signal();
 

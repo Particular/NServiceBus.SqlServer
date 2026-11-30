@@ -10,7 +10,7 @@ public class TransportMeterTests
         Assert.Multiple(() =>
         {
             Assert.That(TransportMeter.MeterName, Is.EqualTo("NServiceBus.Transport.PostgreSql"));
-            Assert.That(ReceiveMetrics.ReceiveAttemptsName, Is.EqualTo("nservicebus.transport.postgresql.receive.attempts"));
+            Assert.That(ReceiveMetrics.ReceiveDurationName, Is.EqualTo("nservicebus.transport.postgresql.receive.duration"));
             Assert.That(ReceiveMetrics.SweepRequestsName, Is.EqualTo("nservicebus.transport.postgresql.sweep.requests"));
             Assert.That(ReceiveMetrics.StrandedMessagesName, Is.EqualTo("nservicebus.transport.postgresql.sweep.stranded_messages"));
             Assert.That(ReceiveMetrics.ReceiveAnchorTag, Is.EqualTo("nservicebus.transport.sql.receive.anchor"));

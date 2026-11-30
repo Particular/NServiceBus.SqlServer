@@ -15,7 +15,7 @@ using NUnit.Framework;
 public class When_collecting_metrics : NServiceBusAcceptanceTest
 {
     [Test]
-    public async Task Receive_attempts_are_recorded_on_the_endpoint_meter_with_the_configuration_tags()
+    public async Task Receives_are_recorded_on_the_endpoint_meter_with_the_configuration_tags()
     {
         using var measurements = new EndpointMeasurements(Conventions.EndpointNamingConvention(typeof(Endpoint)));
 
@@ -24,7 +24,7 @@ public class When_collecting_metrics : NServiceBusAcceptanceTest
             .Done(c => c.WasCalled)
             .Run();
 
-        var receivedMessages = measurements.Recorded(ReceiveAttempts, (ReceiveResultTag, "message"));
+        var receivedMessages = measurements.Recorded(ReceiveDuration, (ReceiveResultTag, "message"));
         Assert.Multiple(() =>
         {
             Assert.That(receivedMessages, Is.Not.Empty);
@@ -59,7 +59,7 @@ public class When_collecting_metrics : NServiceBusAcceptanceTest
         });
     }
 
-    const string ReceiveAttempts = "nservicebus.transport.sqlserver.receive.attempts";
+    const string ReceiveDuration = "nservicebus.transport.sqlserver.receive.duration";
     const string ReceiveResultTag = "nservicebus.transport.sql.receive.result";
     const string MoveDuration = "nservicebus.transport.sqlserver.delayed_delivery.move.duration";
     const string MoveResultTag = "nservicebus.transport.sql.delayed_delivery.move.result";
