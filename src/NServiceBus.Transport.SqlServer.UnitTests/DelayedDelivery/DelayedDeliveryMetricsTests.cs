@@ -107,7 +107,7 @@ public class DelayedDeliveryMetricsTests
             Assert.That(((Histogram<double>)recorder.Instrument(MoveDuration)).Advice?.HistogramBucketBoundaries,
                 Is.EqualTo(new[] { 0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10 }));
             Assert.That(((Histogram<double>)recorder.Instrument(Lag)).Advice?.HistogramBucketBoundaries,
-                Is.EqualTo(new[] { 0, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300 }));
+                Is.EqualTo(new[] { 0, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600, 1800, 3600 }));
             Assert.That(recorder.Instrument(MoveDuration).Unit, Is.EqualTo("s"));
             Assert.That(recorder.Instrument(Lag).Unit, Is.EqualTo("s"));
             Assert.That(recorder.Instrument(MovedMessages), Is.InstanceOf<Counter<long>>().With.Property(nameof(Instrument.Unit)).EqualTo("{message}"));
