@@ -228,7 +228,7 @@ namespace NServiceBus.Transport.SqlServer
                 //Allows dispatcher to store messages in the delayed store
                 delayedMessageStore = delayedMessageTable;
                 dueDelayedMessageProcessor = new DueDelayedMessageProcessor(delayedMessageTable, connectionFactory, exceptionClassifier, batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings,
-                    new DelayedDeliveryMetrics(transportMeter.Meter, mainReceiverInputQueueAddress));
+                    new DelayedDeliveryMetrics(transportMeter.Meter, mainReceiverInputQueueAddress, batchSize));
             }
 
             Receivers = receiveSettings.Select(receiveSetting =>

@@ -18,6 +18,7 @@ public class TransportMeterTests
             Assert.That(ReceiveMetrics.SweepTriggerTag, Is.EqualTo("nservicebus.transport.sql.sweep.trigger"));
             Assert.That(DelayedDeliveryMetrics.MoveDurationName, Is.EqualTo("nservicebus.transport.postgresql.delayed_delivery.move.duration"));
             Assert.That(DelayedDeliveryMetrics.LagName, Is.EqualTo("nservicebus.transport.postgresql.delayed_delivery.lag"));
+            Assert.That(DelayedDeliveryMetrics.MovedMessagesName, Is.EqualTo("nservicebus.transport.postgresql.delayed_delivery.moved_messages"));
             Assert.That(DelayedDeliveryMetrics.MoveResultTag, Is.EqualTo("nservicebus.transport.sql.delayed_delivery.move.result"));
             Assert.That(TransportMeter.ReceiveAnchoringTag, Is.EqualTo("nservicebus.transport.sql.receive.anchoring"));
             Assert.That(TransportMeter.DelayedDeliveryBatchSizeTag, Is.EqualTo("nservicebus.transport.sql.delayed_delivery.batch_size"));

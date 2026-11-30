@@ -73,8 +73,8 @@ namespace NServiceBus.Transport.Sql.Shared
                             case MoveDueResult.LockNotAcquired:
                                 await Task.Delay(NextLockRetryDelay(MaxLockRetryMilliseconds, Random.Shared), moveDelayedMessagesCancellationToken).ConfigureAwait(false);
                                 break;
-                            case MoveDueResult.Moved(var nextDue, _):
-                                backOffStrategy.RegisterNewDueTime(nextDue);
+                            case MoveDueResult.Moved moved:
+                                backOffStrategy.RegisterNewDueTime(moved.NextDue);
                                 await backOffStrategy.WaitForNextExecution(moveDelayedMessagesCancellationToken)
                                     .ConfigureAwait(false);
                                 break;
@@ -110,7 +110,7 @@ namespace NServiceBus.Transport.Sql.Shared
 
                 if (result is MoveDueResult.Moved moved)
                 {
-                    metrics.MoveCompleted(moveDuration, moved.Lag);
+                    metrics.MoveCompleted(moveDuration, moved.MovedMessages, moved.Lag);
                 }
                 else
                 {

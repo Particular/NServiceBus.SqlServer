@@ -50,12 +50,13 @@ public class When_collecting_metrics : NServiceBusAcceptanceTest
             .Done(c => c.WasCalled)
             .Run();
 
-        var completedMoves = measurements.Recorded(MoveDuration, (MoveResultTag, "completed"));
+        var completedMoves = measurements.Recorded(MoveDuration, (MoveResultTag, "drained"));
         Assert.Multiple(() =>
         {
             Assert.That(completedMoves, Is.Not.Empty);
             Assert.That(completedMoves.Select(measurement => measurement.MeterScope), Is.All.InstanceOf<IMeterFactory>(), "the meter should come from the endpoint's meter factory");
             Assert.That(measurements.Recorded(Lag), Has.Count.EqualTo(completedMoves.Count), "every completed move should record the lag");
+            Assert.That(measurements.Recorded(MovedMessages).Sum(measurement => measurement.Value), Is.GreaterThanOrEqualTo(1), "the moved delayed message should be counted");
         });
     }
 
@@ -64,6 +65,7 @@ public class When_collecting_metrics : NServiceBusAcceptanceTest
     const string MoveDuration = "nservicebus.transport.sqlserver.delayed_delivery.move.duration";
     const string MoveResultTag = "nservicebus.transport.sql.delayed_delivery.move.result";
     const string Lag = "nservicebus.transport.sqlserver.delayed_delivery.lag";
+    const string MovedMessages = "nservicebus.transport.sqlserver.delayed_delivery.moved_messages";
 
     /// <summary>
     /// Collects the transport's measurements for one endpoint's input queue, so fixtures that run in parallel do not interfere.
@@ -81,8 +83,8 @@ public class When_collecting_metrics : NServiceBusAcceptanceTest
                     meterListener.EnableMeasurementEvents(instrument);
                 }
             };
-            listener.SetMeasurementEventCallback<long>((instrument, _, tags, _) => Add(instrument, tags, queuePrefix));
-            listener.SetMeasurementEventCallback<double>((instrument, _, tags, _) => Add(instrument, tags, queuePrefix));
+            listener.SetMeasurementEventCallback<long>((instrument, value, tags, _) => Add(instrument, value, tags, queuePrefix));
+            listener.SetMeasurementEventCallback<double>((instrument, value, tags, _) => Add(instrument, value, tags, queuePrefix));
             listener.Start();
         }
 
@@ -91,20 +93,20 @@ public class When_collecting_metrics : NServiceBusAcceptanceTest
 
         public void Dispose() => listener.Dispose();
 
-        void Add(Instrument instrument, ReadOnlySpan<KeyValuePair<string, object>> tags, string queuePrefix)
+        void Add(Instrument instrument, double value, ReadOnlySpan<KeyValuePair<string, object>> tags, string queuePrefix)
         {
             var tagsByKey = tags.ToArray().ToDictionary(tag => tag.Key, tag => tag.Value);
             if (tagsByKey.TryGetValue("messaging.destination.name", out var queue) && ((string)queue).StartsWith(queuePrefix, StringComparison.Ordinal))
             {
                 var meterTags = (instrument.Meter.Tags ?? []).ToDictionary(tag => tag.Key, tag => tag.Value);
-                measurements.Enqueue(new Measurement(instrument.Name, instrument.Meter.Scope, tagsByKey, meterTags));
+                measurements.Enqueue(new Measurement(instrument.Name, instrument.Meter.Scope, tagsByKey, meterTags, value));
             }
         }
 
         readonly MeterListener listener = new();
         readonly ConcurrentQueue<Measurement> measurements = new();
 
-        public record Measurement(string Instrument, object MeterScope, IReadOnlyDictionary<string, object> Tags, IReadOnlyDictionary<string, object> MeterTags);
+        public record Measurement(string Instrument, object MeterScope, IReadOnlyDictionary<string, object> Tags, IReadOnlyDictionary<string, object> MeterTags, double Value);
     }
 
     class Context : ScenarioContext

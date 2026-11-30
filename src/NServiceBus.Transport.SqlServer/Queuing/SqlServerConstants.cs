@@ -108,7 +108,10 @@ OUTPUT
 IF (@NOCOUNT = 'ON') SET NOCOUNT ON;
 IF (@NOCOUNT = 'OFF') SET NOCOUNT OFF;";
 
+        // Always returns one row, so the number of moved messages is reported when the table is left empty
         public string MoveDueDelayedMessageText { get; set; } = @"
+DECLARE @moved int;
+
 ;WITH message AS (
     SELECT TOP(@BatchSize) *
     FROM {0} WITH (UPDLOCK, READPAST, ROWLOCK)
@@ -123,10 +126,12 @@ OUTPUT
     deleted.Headers,
     deleted.Body
 INTO {1} (Id, CorrelationId, ReplyToAddress, Recoverable, Expires, Headers, Body);
+SET @moved = @@ROWCOUNT;
 
-SELECT TOP 1 GETUTCDATE() as UtcNow, Due as NextDue, CAST(NULL AS bit) as LockAcquired
-FROM {0} WITH (READPAST)
-ORDER BY Due";
+SELECT GETUTCDATE() as UtcNow,
+       (SELECT TOP 1 Due FROM {0} WITH (READPAST) ORDER BY Due) as NextDue,
+       CAST(NULL AS bit) as LockAcquired,
+       @moved as MovedMessages";
 
         // Lets one instance at a time move, and commits on the server so a stalled client cannot keep the lock.
         // XACT_ABORT rolls back on cancel or error, and IMPLICIT_TRANSACTIONS OFF lets COMMIT end the transaction; otherwise the pool keeps the lock.
@@ -134,6 +139,7 @@ ORDER BY Due";
 SET IMPLICIT_TRANSACTIONS OFF;
 SET XACT_ABORT ON;
 DECLARE @moverLock int;
+DECLARE @moved int = 0;
 
 BEGIN TRANSACTION;
 IF DB_ID() = DB_ID(@MoverLockCatalog)
@@ -163,16 +169,18 @@ BEGIN
         deleted.Headers,
         deleted.Body
     INTO {1} (Id, CorrelationId, ReplyToAddress, Recoverable, Expires, Headers, Body);
+    SET @moved = @@ROWCOUNT;
 END
 
 COMMIT TRANSACTION;
 
 IF @moverLock >= 0
-    SELECT TOP 1 GETUTCDATE() as UtcNow, Due as NextDue, CAST(1 AS bit) as LockAcquired
-    FROM {0} WITH (READPAST)
-    ORDER BY Due
+    SELECT GETUTCDATE() as UtcNow,
+           (SELECT TOP 1 Due FROM {0} WITH (READPAST) ORDER BY Due) as NextDue,
+           CAST(1 AS bit) as LockAcquired,
+           @moved as MovedMessages
 ELSE
-    SELECT GETUTCDATE() as UtcNow, NULL as NextDue, CAST(0 AS bit) as LockAcquired";
+    SELECT GETUTCDATE() as UtcNow, NULL as NextDue, CAST(0 AS bit) as LockAcquired, @moved as MovedMessages";
 
         public string PeekText { get; set; } = @"
 SELECT isnull(cast(max([RowVersion]) - min([RowVersion]) + 1 AS int), 0) Id, isnull(min([RowVersion]), 0) LowestRowVersion FROM {0} WITH (READPAST, READCOMMITTEDLOCK) WHERE [RowVersion] > @Anchor";

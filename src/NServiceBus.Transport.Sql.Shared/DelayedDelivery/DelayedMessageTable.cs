@@ -15,7 +15,10 @@ namespace NServiceBus.Transport.Sql.Shared
 
     class DelayedMessageTable(ISqlConstants sqlConstants, string delayedQueueTable, IMoveDueDelayedMessagesCommand moveDueCommand) : IDelayedMessageStore
     {
+        const int NowColumn = 0;
+        const int NextDueColumn = 1;
         const int LockAcquiredColumn = 2;
+        const int MovedMessagesColumn = 3;
 
         public bool MoveOwnsTransaction => moveDueCommand.OwnsTransaction;
 
@@ -55,8 +58,7 @@ namespace NServiceBus.Transport.Sql.Shared
             await using var readerDisposer = reader.ConfigureAwait(false);
             if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                // No timeouts waiting
-                return new MoveDueResult.Moved(DateTime.MinValue);
+                throw new InvalidOperationException("The statement that moves due delayed messages returned no row.");
             }
 
             if (!await reader.IsDBNullAsync(LockAcquiredColumn, cancellationToken).ConfigureAwait(false)
@@ -65,16 +67,24 @@ namespace NServiceBus.Transport.Sql.Shared
                 return new MoveDueResult.LockNotAcquired();
             }
 
+            var movedMessages = reader.GetInt32(MovedMessagesColumn);
+
+            if (await reader.IsDBNullAsync(NextDueColumn, cancellationToken).ConfigureAwait(false))
+            {
+                // No timeouts waiting
+                return new MoveDueResult.Moved(DateTime.MinValue, movedMessages);
+            }
+
             // Normalizing in case of clock drift between executing machine and database instance
-            var sqlNow = reader.GetDateTime(0);
-            var sqlNextDue = reader.GetDateTime(1);
+            var sqlNow = reader.GetDateTime(NowColumn);
+            var sqlNextDue = reader.GetDateTime(NextDueColumn);
 
             if (sqlNextDue <= sqlNow)
             {
-                return new MoveDueResult.Moved(DateTime.UtcNow, sqlNow - sqlNextDue);
+                return new MoveDueResult.Moved(DateTime.UtcNow, movedMessages, sqlNow - sqlNextDue);
             }
 
-            return new MoveDueResult.Moved(DateTime.UtcNow.Add(sqlNextDue - sqlNow));
+            return new MoveDueResult.Moved(DateTime.UtcNow.Add(sqlNextDue - sqlNow), movedMessages);
         }
 
         readonly string storeCommand = string.Format(sqlConstants.StoreDelayedMessageText, delayedQueueTable);

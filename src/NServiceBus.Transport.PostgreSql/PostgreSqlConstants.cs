@@ -43,14 +43,21 @@ RETURNING rs.id,
         rs.Headers, rs.Body, rs.Seq::bigint;
 ";
 
+    // One statement, so it can count the moved rows. Its snapshot still contains them, so the next-due query excludes them.
     public string MoveDueDelayedMessageText { get; set; } = @"
-WITH message as (DELETE FROM {0} WHERE id in (SELECT id from {0} WHERE {0}.Due < now() AT TIME ZONE 'UTC' LIMIT @BatchSize) 
-RETURNING id, headers, body)
-INSERT into {1} (id, expires, headers, body) SELECT id, NULL, headers, body FROM message;
-
-SELECT now() AT TIME ZONE 'UTC' as UtcNow, Due as NextDue, NULL::boolean as LockAcquired
-FROM {0} 
-ORDER BY Due LIMIT 1 FOR UPDATE SKIP LOCKED";
+WITH moved AS (
+    DELETE FROM {0} WHERE id IN (
+        SELECT id FROM {0} WHERE {0}.Due < now() AT TIME ZONE 'UTC' LIMIT @BatchSize)
+    RETURNING id, headers, body),
+ins AS (
+    INSERT INTO {1} (id, expires, headers, body)
+    SELECT id, NULL, headers, body FROM moved)
+SELECT now() AT TIME ZONE 'UTC' AS UtcNow,
+       (SELECT Due FROM {0}
+        WHERE id NOT IN (SELECT id FROM moved)
+        ORDER BY Due LIMIT 1 FOR UPDATE SKIP LOCKED) AS NextDue,
+       NULL::boolean AS LockAcquired,
+       (SELECT count(*) FROM moved)::int AS MovedMessages";
 
     // Elects a single mover via a transaction-scoped advisory lock, avoiding contention between scaled-out instances.
     // PostgreSQL has no conditional batches, so by default every step filters on the lock result
@@ -73,13 +80,13 @@ ins AS (
     SELECT id, NULL, headers, body FROM moved)
 SELECT now() AT TIME ZONE 'UTC' AS UtcNow,
        next.Due AS NextDue,
-       mover.acquired AS LockAcquired
+       mover.acquired AS LockAcquired,
+       (SELECT count(*) FROM moved)::int AS MovedMessages
 FROM mover
 LEFT JOIN LATERAL (
     SELECT Due FROM {0}
     WHERE mover.acquired AND id NOT IN (SELECT id FROM moved)
-    ORDER BY Due LIMIT 1) next ON true
-WHERE NOT mover.acquired OR next.Due IS NOT NULL";
+    ORDER BY Due LIMIT 1) next ON true";
 
     public string PeekText { get; set; } = @"
 WITH lowest AS (SELECT seq FROM {0} WHERE seq > @Anchor ORDER BY seq ASC LIMIT 1 FOR UPDATE SKIP LOCKED),

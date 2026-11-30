@@ -229,7 +229,7 @@ class PostgreSqlTransportInfrastructure(
             delayedMessageStore = delayedMessageTable;
             dueDelayedMessageProcessor = new DueDelayedMessageProcessor(delayedMessageTable, connectionFactory, exceptionClassifier,
                 batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings,
-                new DelayedDeliveryMetrics(transportMeter.Meter, mainReceiverInputQueueAddress));
+                new DelayedDeliveryMetrics(transportMeter.Meter, mainReceiverInputQueueAddress, batchSize));
         }
 
         Receivers = receiveSettings.Select(receiveSetting =>
