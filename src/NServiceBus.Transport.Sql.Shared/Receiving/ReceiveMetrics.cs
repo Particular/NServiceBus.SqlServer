@@ -69,9 +69,9 @@ namespace NServiceBus.Transport.Sql.Shared
         public const string ReceiveAttemptsName = TransportMeter.InstrumentPrefix + "receive.attempts";
         public const string SweepRequestsName = TransportMeter.InstrumentPrefix + "sweep.requests";
         public const string StrandedMessagesName = TransportMeter.InstrumentPrefix + "sweep.stranded_messages";
-        public const string ReceiveAnchorTag = TransportMeter.InstrumentPrefix + "receive.anchor";
-        public const string ReceiveResultTag = TransportMeter.InstrumentPrefix + "receive.result";
-        public const string SweepTriggerTag = TransportMeter.InstrumentPrefix + "sweep.trigger";
+        public const string ReceiveAnchorTag = TransportMeter.TagPrefix + "receive.anchor";
+        public const string ReceiveResultTag = TransportMeter.TagPrefix + "receive.result";
+        public const string SweepTriggerTag = TransportMeter.TagPrefix + "sweep.trigger";
 
         const string ResultMessage = "message";
         const string ResultEmpty = "empty";

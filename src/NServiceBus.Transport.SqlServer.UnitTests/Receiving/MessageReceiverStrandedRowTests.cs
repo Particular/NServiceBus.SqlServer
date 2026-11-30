@@ -135,9 +135,9 @@ public class MessageReceiverStrandedRowTests
         Assert.Multiple(() =>
         {
             Assert.That(completed, Is.SameAs(strandedReceived.Task), "the next peek should have moved the anchor back to the stranded row");
-            Assert.That(recorder.Sum("nservicebus.transport.sqlserver.sweep.requests", ("messaging.destination.name", "queue"), ("nservicebus.transport.sqlserver.sweep.trigger", "peek")), Is.EqualTo(1));
+            Assert.That(recorder.Sum("nservicebus.transport.sqlserver.sweep.requests", ("messaging.destination.name", "queue"), ("nservicebus.transport.sql.sweep.trigger", "peek")), Is.EqualTo(1));
             Assert.That(recorder.Sum("nservicebus.transport.sqlserver.sweep.stranded_messages", ("messaging.destination.name", "queue")), Is.EqualTo(1));
-            Assert.That(recorder.Sum("nservicebus.transport.sqlserver.receive.attempts", ("nservicebus.transport.sqlserver.receive.result", "message")), Is.EqualTo(101));
+            Assert.That(recorder.Sum("nservicebus.transport.sqlserver.receive.attempts", ("nservicebus.transport.sql.receive.result", "message")), Is.EqualTo(101));
         });
     }
 

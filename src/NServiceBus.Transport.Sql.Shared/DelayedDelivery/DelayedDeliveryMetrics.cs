@@ -66,15 +66,14 @@ namespace NServiceBus.Transport.Sql.Shared
             var tags = new TagList
             {
                 { TransportMeter.DestinationTag, destination },
-                { ErrorTypeTag, exception.GetType().FullName }
+                { TransportMeter.ErrorTypeTag, exception.GetType().FullName }
             };
             moveDuration.Record(duration.TotalSeconds, tags);
         }
 
         public const string MoveDurationName = TransportMeter.InstrumentPrefix + "delayed_delivery.move.duration";
         public const string LagName = TransportMeter.InstrumentPrefix + "delayed_delivery.lag";
-        public const string MoveResultTag = TransportMeter.InstrumentPrefix + "delayed_delivery.move.result";
-        public const string ErrorTypeTag = "error.type";
+        public const string MoveResultTag = TransportMeter.TagPrefix + "delayed_delivery.move.result";
 
         static readonly double[] MoveDurationBuckets = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10];
 

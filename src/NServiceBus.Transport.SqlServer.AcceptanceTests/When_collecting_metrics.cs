@@ -58,9 +58,9 @@ public class When_collecting_metrics : NServiceBusAcceptanceTest
     }
 
     const string ReceiveAttempts = "nservicebus.transport.sqlserver.receive.attempts";
-    const string ReceiveResultTag = "nservicebus.transport.sqlserver.receive.result";
+    const string ReceiveResultTag = "nservicebus.transport.sql.receive.result";
     const string MoveDuration = "nservicebus.transport.sqlserver.delayed_delivery.move.duration";
-    const string MoveResultTag = "nservicebus.transport.sqlserver.delayed_delivery.move.result";
+    const string MoveResultTag = "nservicebus.transport.sql.delayed_delivery.move.result";
     const string Lag = "nservicebus.transport.sqlserver.delayed_delivery.lag";
 
     /// <summary>

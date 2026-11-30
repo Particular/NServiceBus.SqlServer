@@ -8,6 +8,7 @@ namespace NServiceBus.Transport.Sql.Shared
     /// </summary>
     /// <remarks>
     /// Each transport assembly supplies <see cref="MeterName"/> and <see cref="InstrumentPrefix"/>, so the names match its package.
+    /// Tag keys start with <see cref="TagPrefix"/> in both transports, so one query covers both.
     /// </remarks>
     sealed partial class TransportMeter : IDisposable
     {
@@ -42,6 +43,8 @@ namespace NServiceBus.Transport.Sql.Shared
 
         public const string MeterVersion = "0.1.0";
         public const string DestinationTag = "messaging.destination.name";
+        public const string ErrorTypeTag = "error.type";
+        public const string TagPrefix = "nservicebus.transport.sql.";
 
         readonly bool ownsMeter;
     }

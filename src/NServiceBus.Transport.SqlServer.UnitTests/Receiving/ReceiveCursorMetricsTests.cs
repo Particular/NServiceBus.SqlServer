@@ -166,7 +166,7 @@ public class ReceiveCursorMetricsTests
     const string SweepRequests = "nservicebus.transport.sqlserver.sweep.requests";
     const string StrandedMessages = "nservicebus.transport.sqlserver.sweep.stranded_messages";
     const string QueueTag = "messaging.destination.name";
-    const string AnchorTag = "nservicebus.transport.sqlserver.receive.anchor";
-    const string ResultTag = "nservicebus.transport.sqlserver.receive.result";
-    const string TriggerTag = "nservicebus.transport.sqlserver.sweep.trigger";
+    const string AnchorTag = "nservicebus.transport.sql.receive.anchor";
+    const string ResultTag = "nservicebus.transport.sql.receive.result";
+    const string TriggerTag = "nservicebus.transport.sql.sweep.trigger";
 }

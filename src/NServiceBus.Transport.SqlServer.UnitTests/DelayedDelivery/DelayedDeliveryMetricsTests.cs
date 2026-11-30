@@ -77,5 +77,5 @@ public class DelayedDeliveryMetricsTests
     const string MoveDuration = "nservicebus.transport.sqlserver.delayed_delivery.move.duration";
     const string Lag = "nservicebus.transport.sqlserver.delayed_delivery.lag";
     const string DestinationTag = "messaging.destination.name";
-    const string ResultTag = "nservicebus.transport.sqlserver.delayed_delivery.move.result";
+    const string ResultTag = "nservicebus.transport.sql.delayed_delivery.move.result";
 }
