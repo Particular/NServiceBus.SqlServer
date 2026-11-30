@@ -20,6 +20,7 @@ class SqlServerMessageReceiver(
     IPeekMessagesInQueue queuePeeker,
     bool anchoringEnabled,
     TimeSpan headSweepInterval,
+    ReceiveMetrics receiveMetrics,
     SchemaInspector schemaInspector,
     TimeSpan waitTimeCircuitBreaker,
     ISubscriptionManager subscriptionManager,
@@ -28,7 +29,7 @@ class SqlServerMessageReceiver(
     TimeProvider timeProvider)
     : MessageReceiver(transport, receiverId,
         receiveAddress, errorQueueAddress, criticalErrorAction, processStrategyFactory, queueFactory, queuePurger,
-        queuePeeker, anchoringEnabled, headSweepInterval, waitTimeCircuitBreaker, subscriptionManager, purgeAllMessagesOnStartup, exceptionClassifier, timeProvider)
+        queuePeeker, anchoringEnabled, headSweepInterval, receiveMetrics, waitTimeCircuitBreaker, subscriptionManager, purgeAllMessagesOnStartup, exceptionClassifier, timeProvider)
 {
     public override async Task Initialize(PushRuntimeSettings limitations, OnMessage onMessage, OnError onError,
         CancellationToken cancellationToken = default)

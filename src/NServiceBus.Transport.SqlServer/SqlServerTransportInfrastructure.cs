@@ -127,6 +127,7 @@ namespace NServiceBus.Transport.SqlServer
             }
 
             var queuePeeker = new QueuePeeker(connectionFactory, exceptionClassifier, queuePeekerOptions.Delay);
+            receiveMetrics = ReceiveMetrics.Create(hostSettings);
 
             IExpiredMessagesPurger expiredMessagesPurger;
             bool validateExpiredIndex;
@@ -215,7 +216,7 @@ namespace NServiceBus.Transport.SqlServer
 
                 return new SqlServerMessageReceiver(transport, receiveSetting.Id, receiveAddress, receiveSetting.ErrorQueue, hostSettings.CriticalErrorAction, processStrategyFactory, queueFactory, queuePurger,
                     expiredMessagesPurger,
-                    queuePeeker, anchoringEnabled, queuePeekerOptions.HeadSweepInterval, schemaVerification, transport.TimeToWaitBeforeTriggeringCircuitBreaker, subscriptionManager, receiveSetting.PurgeOnStartup, exceptionClassifier, TimeProvider.System);
+                    queuePeeker, anchoringEnabled, queuePeekerOptions.HeadSweepInterval, receiveMetrics, schemaVerification, transport.TimeToWaitBeforeTriggeringCircuitBreaker, subscriptionManager, receiveSetting.PurgeOnStartup, exceptionClassifier, TimeProvider.System);
 
             }).ToDictionary<MessageReceiver, string, IMessageReceiver>(receiver => receiver.Id, receiver => receiver);
 
@@ -363,6 +364,7 @@ namespace NServiceBus.Transport.SqlServer
             finally
             {
                 (subscriptionStore as IDisposable)?.Dispose();
+                receiveMetrics?.Dispose();
             }
         }
 
@@ -372,6 +374,7 @@ namespace NServiceBus.Transport.SqlServer
         ConnectionAttributes connectionAttributes;
         QueueAddressTranslator addressTranslator;
         DueDelayedMessageProcessor dueDelayedMessageProcessor;
+        ReceiveMetrics receiveMetrics;
         Dictionary<string, object> diagnostics = [];
         DbConnectionFactory connectionFactory;
         ISubscriptionStore subscriptionStore;

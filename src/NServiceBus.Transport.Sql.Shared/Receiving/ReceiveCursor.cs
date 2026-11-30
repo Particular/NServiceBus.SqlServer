@@ -43,7 +43,7 @@ namespace NServiceBus.Transport.Sql.Shared
     /// the anchor was read, so the receive was a sweep receive; that is how the two kinds of receive are told apart.
     /// </para>
     /// </remarks>
-    class ReceiveCursor(bool anchoringEnabled)
+    class ReceiveCursor(bool anchoringEnabled, ReceiveMetrics metrics = null, string queue = null)
     {
         public ReceiveAnchor GetAnchor()
         {
@@ -64,9 +64,11 @@ namespace NServiceBus.Transport.Sql.Shared
         public void ApplyPeekResult(long lowestRowVersion)
         {
             var seekAfter = lowestRowVersion - 1;
+            bool sweepRequested;
             lock (stateLock)
             {
-                if (seekAfter < highestReceivedRowVersion)
+                sweepRequested = seekAfter < highestReceivedRowVersion;
+                if (sweepRequested)
                 {
                     RequestSweep(seekAfter);
                 }
@@ -75,6 +77,11 @@ namespace NServiceBus.Transport.Sql.Shared
                     AdvanceHighestReceived(seekAfter);
                 }
             }
+
+            if (sweepRequested)
+            {
+                metrics?.SweepRequested(queue, SweepTrigger.Peek);
+            }
         }
 
         /// <summary>
@@ -82,12 +89,19 @@ namespace NServiceBus.Transport.Sql.Shared
         /// </summary>
         public void SweepFromHead()
         {
+            bool sweepRequested;
             lock (stateLock)
             {
-                if (highestReceivedRowVersion > 0)
+                sweepRequested = highestReceivedRowVersion > 0;
+                if (sweepRequested)
                 {
                     RequestSweep(0);
                 }
+            }
+
+            if (sweepRequested)
+            {
+                metrics?.SweepRequested(queue, SweepTrigger.HeadSweepInterval);
             }
         }
 
@@ -97,12 +111,19 @@ namespace NServiceBus.Transport.Sql.Shared
         public void RescanFrom(long rowVersion)
         {
             var seekAfter = rowVersion - 1;
+            bool sweepRequested;
             lock (stateLock)
             {
-                if (seekAfter < highestReceivedRowVersion)
+                sweepRequested = seekAfter < highestReceivedRowVersion;
+                if (sweepRequested)
                 {
                     RequestSweep(seekAfter);
                 }
+            }
+
+            if (sweepRequested)
+            {
+                metrics?.SweepRequested(queue, SweepTrigger.Rollback);
             }
         }
 
@@ -115,24 +136,45 @@ namespace NServiceBus.Transport.Sql.Shared
         /// </summary>
         public void Received(ReceiveAnchor usedAnchor, long? receivedRowVersion)
         {
+            bool sweepReceive;
+            var foundStrandedRow = false;
             lock (stateLock)
             {
-                var sweepReceive = sweepAnchor != NoSweep && usedAnchor.Generation == sweepGeneration;
+                sweepReceive = sweepAnchor != NoSweep && usedAnchor.Generation == sweepGeneration;
                 if (sweepReceive)
                 {
-                    if (receivedRowVersion < highestReceivedRowVersion)
+                    foundStrandedRow = receivedRowVersion < highestReceivedRowVersion;
+                    if (foundStrandedRow)
                     {
                         MoveSweepPast(receivedRowVersion.Value);
-                        return;
                     }
-
-                    sweepAnchor = NoSweep;
+                    else
+                    {
+                        sweepAnchor = NoSweep;
+                    }
                 }
 
-                if (receivedRowVersion is { } rowVersion)
+                if (!foundStrandedRow && receivedRowVersion is { } rowVersion)
                 {
                     AdvanceHighestReceived(rowVersion);
                 }
+            }
+
+            if (metrics is null)
+            {
+                return;
+            }
+
+            if (receivedRowVersion is null)
+            {
+                metrics.NoMessageReceived(queue, sweepReceive);
+                return;
+            }
+
+            metrics.MessageReceived(queue, sweepReceive);
+            if (foundStrandedRow)
+            {
+                metrics.StrandedMessageReceived(queue);
             }
         }
 

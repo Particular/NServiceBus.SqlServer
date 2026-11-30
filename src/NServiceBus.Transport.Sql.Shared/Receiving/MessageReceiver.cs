@@ -17,6 +17,7 @@ namespace NServiceBus.Transport.Sql.Shared
         IPeekMessagesInQueue queuePeeker,
         bool anchoringEnabled,
         TimeSpan headSweepInterval,
+        ReceiveMetrics receiveMetrics,
         TimeSpan waitTimeCircuitBreaker,
         ISubscriptionManager subscriptionManager,
         bool purgeAllMessagesOnStartup,
@@ -265,7 +266,7 @@ namespace NServiceBus.Transport.Sql.Shared
         protected TableBasedQueue inputQueue;
         TableBasedQueue errorQueue;
         readonly Lock lockObject = new();
-        readonly ReceiveCursor receiveCursor = new(anchoringEnabled);
+        readonly ReceiveCursor receiveCursor = new(anchoringEnabled, receiveMetrics, receiveAddress);
         readonly HeadSweepSchedule headSweepSchedule = new(headSweepInterval, timeProvider);
         readonly PeekAnchor peekAnchor = new();
         volatile SemaphoreSlim concurrencyLimiter;

@@ -24,6 +24,7 @@ class PostgreSqlTransportInfrastructure(
     readonly PostgreSqlConstants sqlConstants = new();
 
     DueDelayedMessageProcessor dueDelayedMessageProcessor;
+    ReceiveMetrics receiveMetrics;
     QueueAddressTranslator addressTranslator;
     TableBasedQueueCache tableBasedQueueCache;
     ISubscriptionStore subscriptionStore;
@@ -49,6 +50,7 @@ class PostgreSqlTransportInfrastructure(
         finally
         {
             (subscriptionStore as IDisposable)?.Dispose();
+            receiveMetrics?.Dispose();
         }
     }
 
@@ -150,6 +152,7 @@ class PostgreSqlTransportInfrastructure(
         }
 
         var queuePeeker = new QueuePeeker(connectionFactory, exceptionClassifier, queuePeekerOptions.Delay);
+        receiveMetrics = ReceiveMetrics.Create(hostSettings);
 
         var queueFactory = new Func<string, PostgreSqlTableBasedQueue>(queueName => new PostgreSqlTableBasedQueue(sqlConstants,
             addressTranslator.Parse(queueName).QualifiedTableName, queueName, true));
@@ -219,7 +222,7 @@ class PostgreSqlTransportInfrastructure(
 
             return new MessageReceiver(transport, receiveSetting.Id, receiveAddress, receiveSetting.ErrorQueue,
                 hostSettings.CriticalErrorAction, processStrategyFactory, queueFactory, queuePurger,
-                queuePeeker, anchoringEnabled, queuePeekerOptions.HeadSweepInterval, transport.TimeToWaitBeforeTriggeringCircuitBreaker,
+                queuePeeker, anchoringEnabled, queuePeekerOptions.HeadSweepInterval, receiveMetrics, transport.TimeToWaitBeforeTriggeringCircuitBreaker,
                 subscriptionManager, receiveSetting.PurgeOnStartup, exceptionClassifier, TimeProvider.System);
         }).ToDictionary<MessageReceiver, string, IMessageReceiver>(receiver => receiver.Id, receiver => receiver);
 
