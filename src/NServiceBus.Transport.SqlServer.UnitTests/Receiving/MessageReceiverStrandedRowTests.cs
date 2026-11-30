@@ -124,8 +124,8 @@ public class MessageReceiverStrandedRowTests
             }
         };
 
-        using var recorder = new ReceiveMetricsRecorder();
-        var receiver = CreateReceiver(queue, peeker, new FakeTimeProvider(), headSweepInterval: TimeSpan.FromDays(999), receiveMetrics: recorder.Metrics);
+        using var recorder = new MetricsRecorder();
+        var receiver = CreateReceiver(queue, peeker, new FakeTimeProvider(), headSweepInterval: TimeSpan.FromDays(999), receiveMetrics: new ReceiveMetrics(recorder.Meter));
 
         await receiver.Initialize(new PushRuntimeSettings(4), (_, _) => Task.CompletedTask, (_, _) => Task.FromResult(ErrorHandleResult.Handled), CancellationToken);
         await receiver.StartReceive(CancellationToken);

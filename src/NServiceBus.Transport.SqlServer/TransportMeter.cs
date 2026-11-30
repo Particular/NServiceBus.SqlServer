@@ -1,7 +1,7 @@
 namespace NServiceBus.Transport.Sql.Shared;
 
-partial class ReceiveMetrics
+partial class TransportMeter
 {
     public const string MeterName = "NServiceBus.Transport.SqlServer";
-    const string InstrumentPrefix = "nservicebus.transport.sqlserver.";
+    public const string InstrumentPrefix = "nservicebus.transport.sqlserver.";
 }

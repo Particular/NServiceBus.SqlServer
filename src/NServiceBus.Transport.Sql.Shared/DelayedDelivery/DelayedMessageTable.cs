@@ -71,7 +71,7 @@ namespace NServiceBus.Transport.Sql.Shared
 
             if (sqlNextDue <= sqlNow)
             {
-                return new MoveDueResult.Moved(DateTime.UtcNow);
+                return new MoveDueResult.Moved(DateTime.UtcNow, sqlNow - sqlNextDue);
             }
 
             return new MoveDueResult.Moved(DateTime.UtcNow.Add(sqlNextDue - sqlNow));

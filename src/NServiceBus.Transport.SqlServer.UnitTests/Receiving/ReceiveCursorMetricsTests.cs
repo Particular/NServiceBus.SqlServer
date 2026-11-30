@@ -152,14 +152,14 @@ public class ReceiveCursorMetricsTests
     [SetUp]
     public void SetUp()
     {
-        recorder = new ReceiveMetricsRecorder();
-        cursor = new ReceiveCursor(anchoringEnabled: true, recorder.Metrics, "queue");
+        recorder = new MetricsRecorder();
+        cursor = new ReceiveCursor(anchoringEnabled: true, new ReceiveMetrics(recorder.Meter), "queue");
     }
 
     [TearDown]
     public void TearDown() => recorder.Dispose();
 
-    ReceiveMetricsRecorder recorder;
+    MetricsRecorder recorder;
     ReceiveCursor cursor;
 
     const string ReceiveAttempts = "nservicebus.transport.sqlserver.receive.attempts";

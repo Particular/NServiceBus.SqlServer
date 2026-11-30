@@ -24,7 +24,7 @@ class PostgreSqlTransportInfrastructure(
     readonly PostgreSqlConstants sqlConstants = new();
 
     DueDelayedMessageProcessor dueDelayedMessageProcessor;
-    ReceiveMetrics receiveMetrics;
+    TransportMeter transportMeter;
     QueueAddressTranslator addressTranslator;
     TableBasedQueueCache tableBasedQueueCache;
     ISubscriptionStore subscriptionStore;
@@ -50,7 +50,7 @@ class PostgreSqlTransportInfrastructure(
         finally
         {
             (subscriptionStore as IDisposable)?.Dispose();
-            receiveMetrics?.Dispose();
+            transportMeter?.Dispose();
         }
     }
 
@@ -152,7 +152,8 @@ class PostgreSqlTransportInfrastructure(
         }
 
         var queuePeeker = new QueuePeeker(connectionFactory, exceptionClassifier, queuePeekerOptions.Delay);
-        receiveMetrics = ReceiveMetrics.Create(hostSettings);
+        transportMeter = TransportMeter.Create(hostSettings);
+        var receiveMetrics = new ReceiveMetrics(transportMeter.Meter);
 
         var queueFactory = new Func<string, PostgreSqlTableBasedQueue>(queueName => new PostgreSqlTableBasedQueue(sqlConstants,
             addressTranslator.Parse(queueName).QualifiedTableName, queueName, true));
@@ -205,7 +206,8 @@ class PostgreSqlTransportInfrastructure(
             //Allows dispatcher to store messages in the delayed store
             delayedMessageStore = delayedMessageTable;
             dueDelayedMessageProcessor = new DueDelayedMessageProcessor(delayedMessageTable, connectionFactory, exceptionClassifier,
-                batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings);
+                batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings,
+                new DelayedDeliveryMetrics(transportMeter.Meter, mainReceiverInputQueueAddress));
         }
 
         Receivers = receiveSettings.Select(receiveSetting =>

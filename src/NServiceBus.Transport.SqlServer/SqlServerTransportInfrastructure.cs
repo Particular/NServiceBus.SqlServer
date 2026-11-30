@@ -127,7 +127,8 @@ namespace NServiceBus.Transport.SqlServer
             }
 
             var queuePeeker = new QueuePeeker(connectionFactory, exceptionClassifier, queuePeekerOptions.Delay);
-            receiveMetrics = ReceiveMetrics.Create(hostSettings);
+            transportMeter = TransportMeter.Create(hostSettings);
+            var receiveMetrics = new ReceiveMetrics(transportMeter.Meter);
 
             IExpiredMessagesPurger expiredMessagesPurger;
             bool validateExpiredIndex;
@@ -204,7 +205,8 @@ namespace NServiceBus.Transport.SqlServer
 
                 //Allows dispatcher to store messages in the delayed store
                 delayedMessageStore = delayedMessageTable;
-                dueDelayedMessageProcessor = new DueDelayedMessageProcessor(delayedMessageTable, connectionFactory, exceptionClassifier, batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings);
+                dueDelayedMessageProcessor = new DueDelayedMessageProcessor(delayedMessageTable, connectionFactory, exceptionClassifier, batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings,
+                    new DelayedDeliveryMetrics(transportMeter.Meter, mainReceiverInputQueueAddress));
             }
 
             Receivers = receiveSettings.Select(receiveSetting =>
@@ -364,7 +366,7 @@ namespace NServiceBus.Transport.SqlServer
             finally
             {
                 (subscriptionStore as IDisposable)?.Dispose();
-                receiveMetrics?.Dispose();
+                transportMeter?.Dispose();
             }
         }
 
@@ -374,7 +376,7 @@ namespace NServiceBus.Transport.SqlServer
         ConnectionAttributes connectionAttributes;
         QueueAddressTranslator addressTranslator;
         DueDelayedMessageProcessor dueDelayedMessageProcessor;
-        ReceiveMetrics receiveMetrics;
+        TransportMeter transportMeter;
         Dictionary<string, object> diagnostics = [];
         DbConnectionFactory connectionFactory;
         ISubscriptionStore subscriptionStore;
