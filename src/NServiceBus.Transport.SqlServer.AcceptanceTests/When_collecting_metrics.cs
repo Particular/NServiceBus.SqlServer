@@ -15,7 +15,7 @@ using NUnit.Framework;
 public class When_collecting_metrics : NServiceBusAcceptanceTest
 {
     [Test]
-    public async Task Receive_attempts_are_recorded_on_the_endpoint_meter()
+    public async Task Receive_attempts_are_recorded_on_the_endpoint_meter_with_the_configuration_tags()
     {
         using var measurements = new EndpointMeasurements(Conventions.EndpointNamingConvention(typeof(Endpoint)));
 
@@ -29,6 +29,8 @@ public class When_collecting_metrics : NServiceBusAcceptanceTest
         {
             Assert.That(receivedMessages, Is.Not.Empty);
             Assert.That(receivedMessages.Select(measurement => measurement.MeterScope), Is.All.InstanceOf<IMeterFactory>(), "the meter should come from the endpoint's meter factory");
+            Assert.That(receivedMessages.Select(measurement => measurement.MeterTags["nservicebus.transport.sql.receive.anchoring"]), Is.All.EqualTo("enabled"));
+            Assert.That(receivedMessages.Select(measurement => measurement.MeterTags["nservicebus.transport.sql.delayed_delivery.mover"]), Is.All.EqualTo("single"));
         });
     }
 
@@ -94,14 +96,15 @@ public class When_collecting_metrics : NServiceBusAcceptanceTest
             var tagsByKey = tags.ToArray().ToDictionary(tag => tag.Key, tag => tag.Value);
             if (tagsByKey.TryGetValue("messaging.destination.name", out var queue) && ((string)queue).StartsWith(queuePrefix, StringComparison.Ordinal))
             {
-                measurements.Enqueue(new Measurement(instrument.Name, instrument.Meter.Scope, tagsByKey));
+                var meterTags = (instrument.Meter.Tags ?? []).ToDictionary(tag => tag.Key, tag => tag.Value);
+                measurements.Enqueue(new Measurement(instrument.Name, instrument.Meter.Scope, tagsByKey, meterTags));
             }
         }
 
         readonly MeterListener listener = new();
         readonly ConcurrentQueue<Measurement> measurements = new();
 
-        public record Measurement(string Instrument, object MeterScope, IReadOnlyDictionary<string, object> Tags);
+        public record Measurement(string Instrument, object MeterScope, IReadOnlyDictionary<string, object> Tags, IReadOnlyDictionary<string, object> MeterTags);
     }
 
     class Context : ScenarioContext

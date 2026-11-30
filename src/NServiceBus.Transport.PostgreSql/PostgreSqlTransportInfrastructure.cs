@@ -170,7 +170,11 @@ class PostgreSqlTransportInfrastructure(
         }
 
         var queuePeeker = new QueuePeeker(connectionFactory, exceptionClassifier, queuePeekerOptions.Delay);
-        transportMeter = TransportMeter.Create(hostSettings);
+
+        var independentMovers = AppContextSwitches.UseIndependentDelayedMessageMovers;
+        int? delayedDeliveryBatchSize = transport.DisableDelayedDelivery ? null : transport.DelayedDelivery.GetBatchSize(independentMovers);
+        transportMeter = TransportMeter.Create(hostSettings, TransportMeter.ConfigurationTags(anchoringEnabled,
+            queuePeekerOptions.HeadSweepInterval, queuePeekerOptions.Delay, delayedDeliveryBatchSize, independentMovers));
         var receiveMetrics = new ReceiveMetrics(transportMeter.Meter);
 
         var queueFactory = new Func<string, PostgreSqlTableBasedQueue>(queueName => new PostgreSqlTableBasedQueue(sqlConstants,
@@ -198,7 +202,7 @@ class PostgreSqlTransportInfrastructure(
 
             MoveDueDelayedMessagesWithLockCommand moveDueWithLockCommand = null;
             IMoveDueDelayedMessagesCommand moveDueCommand;
-            if (AppContextSwitches.UseIndependentDelayedMessageMovers)
+            if (independentMovers)
             {
                 Logger.Warn($"The '{AppContextSwitches.UseIndependentDelayedMessageMoversSwitchName}' switch is set. Every endpoint instance moves due delayed messages independently. This fallback will be removed in the next major version. If you depend on it, report why at https://github.com/Particular/NServiceBus.SqlServer/issues/1831.");
                 moveDueCommand = new MoveDueDelayedMessagesCommand(sqlConstants, delayedQueueTable, inputQueueTable);
@@ -208,7 +212,7 @@ class PostgreSqlTransportInfrastructure(
                 moveDueCommand = moveDueWithLockCommand = new MoveDueDelayedMessagesWithLockCommand(sqlConstants, delayedQueueTable, inputQueueTable);
             }
 
-            var batchSize = delayedDelivery.GetBatchSize(AppContextSwitches.UseIndependentDelayedMessageMovers);
+            var batchSize = delayedDeliveryBatchSize.Value;
 
             diagnostics.Add("DelayedDelivery", new
             {
