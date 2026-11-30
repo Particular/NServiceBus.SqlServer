@@ -10,8 +10,11 @@ namespace NServiceBus.Transport.Sql.Shared
     sealed class ReceiveMetrics
     {
         /// <param name="meter">The transport's meter.</param>
-        public ReceiveMetrics(Meter meter)
+        /// <param name="seedCounters">Records 0 for every counter series when a receiver is created, so the series exist before the first event.</param>
+        public ReceiveMetrics(Meter meter, bool seedCounters = false)
         {
+            this.seedCounters = seedCounters;
+
             receiveDuration = meter.CreateHistogram(ReceiveDurationName, "s",
                 "Duration of receive queries, by the anchor they seek from and whether they received a message.",
                 advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = ReceiveDurationBuckets });
@@ -19,6 +22,28 @@ namespace NServiceBus.Transport.Sql.Shared
                 "Number of times a receiver requested a sweep for rows behind its highest received row version.");
             strandedMessages = meter.CreateCounter<long>(StrandedMessagesName, "{message}",
                 "Number of messages that sweep receives found behind the receiver's highest received row version, by the trigger of the sweep.");
+        }
+
+        /// <summary>
+        /// Seeds the counters for a receive address when seeding is enabled.
+        /// </summary>
+        public void ReceiverCreated(string queue)
+        {
+            if (!seedCounters)
+            {
+                return;
+            }
+
+            foreach (var trigger in SweepTrigger.All)
+            {
+                var tags = new TagList
+                {
+                    { TransportMeter.DestinationTag, queue },
+                    { SweepTriggerTag, trigger }
+                };
+                sweepRequests.Add(0, tags);
+                strandedMessages.Add(0, tags);
+            }
         }
 
         /// <param name="queue">The receive address.</param>
@@ -94,6 +119,7 @@ namespace NServiceBus.Transport.Sql.Shared
         // The semantic conventions' boundaries for database client operations; receives are single-row queries
         public static readonly double[] ReceiveDurationBuckets = [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10];
 
+        readonly bool seedCounters;
         readonly Histogram<double> receiveDuration;
         readonly Counter<long> sweepRequests;
         readonly Counter<long> strandedMessages;
@@ -104,6 +130,8 @@ namespace NServiceBus.Transport.Sql.Shared
         public const string Rollback = "rollback";
         public const string Peek = "peek";
         public const string HeadSweepInterval = "head_sweep_interval";
+
+        public static readonly string[] All = [Rollback, Peek, HeadSweepInterval];
     }
 
     static class ReceiveAnchorKind

@@ -272,6 +272,32 @@ public class ReceiveCursorMetricsTests
     }
 
     [Test]
+    public void WhenSeedingIsEnabled_ThenEachCounterRecordsZeroOnceForEachTrigger()
+    {
+        new ReceiveMetrics(recorder.Meter, seedCounters: true).ReceiverCreated("seeded");
+
+        Assert.Multiple(() =>
+        {
+            foreach (var counter in new[] { SweepRequests, StrandedMessages })
+            {
+                var seeded = recorder.Recorded(counter, (QueueTag, "seeded"));
+                Assert.That(seeded.Select(m => m.Tags[TriggerTag]), Is.EquivalentTo(new[] { "rollback", "peek", "head_sweep_interval" }), counter);
+                Assert.That(seeded.Select(m => m.Value), Is.All.Zero, counter);
+                Assert.That(seeded.Select(m => m.Tags.Keys.Order()), Is.All.EqualTo(new[] { QueueTag, TriggerTag }.Order()), counter);
+            }
+            Assert.That(recorder.Recorded(ReceiveDuration), Is.Empty, "histograms are not seeded");
+        });
+    }
+
+    [Test]
+    public void WhenSeedingIsDisabled_ThenNothingIsRecordedForANewReceiver()
+    {
+        new ReceiveMetrics(recorder.Meter).ReceiverCreated("seeded");
+
+        Assert.That(recorder.Measurements, Is.Empty);
+    }
+
+    [Test]
     public void WhenMeasurementsAreRecorded_ThenTheyUseTheSqlServerMeter()
     {
         cursor.ReceivedRow(10);

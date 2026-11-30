@@ -115,6 +115,25 @@ public class DelayedDeliveryMetricsTests
     }
 
     [Test]
+    public void WhenSeedingIsEnabled_ThenTheMovedMessagesCounterRecordsZeroOnce()
+    {
+        using var seededRecorder = new MetricsRecorder();
+
+        _ = new DelayedDeliveryMetrics(seededRecorder.Meter, "input", BatchSize, seedCounters: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(seededRecorder.Recorded(MovedMessages, (DestinationTag, "input")).Select(m => m.Value), Is.EqualTo(new[] { 0.0 }));
+            Assert.That(seededRecorder.Recorded(MoveDuration), Is.Empty, "histograms are not seeded");
+            Assert.That(seededRecorder.Recorded(Lag), Is.Empty, "histograms are not seeded");
+        });
+    }
+
+    [Test]
+    public void WhenSeedingIsDisabled_ThenNothingIsRecordedAtCreation() =>
+        Assert.That(recorder.Measurements, Is.Empty);
+
+    [Test]
     public void WhenMeasurementsAreRecorded_ThenTheyUseTheSqlServerMeter()
     {
         metrics.MoveCompleted(TimeSpan.FromMilliseconds(40), 1, TimeSpan.Zero);
