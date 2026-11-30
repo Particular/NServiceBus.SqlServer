@@ -68,6 +68,24 @@ class PostgreSqlTransportInfrastructure(
 
     public async Task Initialize(CancellationToken cancellationToken = new())
     {
+        var initialized = false;
+        try
+        {
+            await InitializeCore(cancellationToken).ConfigureAwait(false);
+            initialized = true;
+        }
+        finally
+        {
+            // The caller never receives an infrastructure that failed to initialize, so Shutdown cannot dispose the meter
+            if (!initialized)
+            {
+                transportMeter?.Dispose();
+            }
+        }
+    }
+
+    async Task InitializeCore(CancellationToken cancellationToken)
+    {
         connectionFactory = CreateConnectionFactory();
 
         await ValidateDatabaseAccess(cancellationToken).ConfigureAwait(false);
