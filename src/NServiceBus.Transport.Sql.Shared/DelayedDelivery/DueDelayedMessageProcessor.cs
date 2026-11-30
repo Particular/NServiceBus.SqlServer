@@ -1,6 +1,7 @@
 namespace NServiceBus.Transport.Sql.Shared
 {
     using System;
+    using System.Data.Common;
     using System.Diagnostics;
     using System.Threading;
     using System.Threading.Tasks;
@@ -102,36 +103,42 @@ namespace NServiceBus.Transport.Sql.Shared
 
         async Task<MoveDueResult> ExecuteOnceAndRecordMetrics(CancellationToken moveDelayedMessagesCancellationToken)
         {
-            var moveStarted = Stopwatch.GetTimestamp();
-            try
-            {
-                var result = await ExecuteOnce(moveDelayedMessagesCancellationToken).ConfigureAwait(false);
-                var moveDuration = Stopwatch.GetElapsedTime(moveStarted);
-
-                if (result is MoveDueResult.Moved moved)
-                {
-                    metrics.MoveCompleted(moveDuration, moved.MovedMessages, moved.Lag);
-                }
-                else
-                {
-                    metrics.MoverLockNotAcquired(moveDuration);
-                }
-
-                return result;
-            }
-            catch (Exception ex) when (!exceptionClassifier.IsOperationCancelled(ex, moveDelayedMessagesCancellationToken))
-            {
-                metrics.MoveFailed(Stopwatch.GetElapsedTime(moveStarted), ex);
-                throw;
-            }
-        }
-
-        async Task<MoveDueResult> ExecuteOnce(CancellationToken moveDelayedMessagesCancellationToken)
-        {
+            MoveDueResult result;
+            TimeSpan moveDuration;
             var connection = await connectionFactory.OpenNewConnection(moveDelayedMessagesCancellationToken)
                        .ConfigureAwait(false);
-            await using var connectionDisposer = connection.ConfigureAwait(false);
+            await using (connection.ConfigureAwait(false))
+            {
+                // Started after the connection opens, so waiting for a pooled connection does not count as move time
+                var moveStarted = Stopwatch.GetTimestamp();
+                try
+                {
+                    result = await ExecuteOnce(connection, moveDelayedMessagesCancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (!exceptionClassifier.IsOperationCancelled(ex, moveDelayedMessagesCancellationToken))
+                {
+                    metrics.MoveFailed(Stopwatch.GetElapsedTime(moveStarted), ex);
+                    throw;
+                }
 
+                moveDuration = Stopwatch.GetElapsedTime(moveStarted);
+            }
+
+            // Recorded after the connection is returned, so a failed disposal is not reported as a completed move
+            if (result is MoveDueResult.Moved moved)
+            {
+                metrics.MoveCompleted(moveDuration, moved.MovedMessages, moved.Lag);
+            }
+            else
+            {
+                metrics.MoverLockNotAcquired(moveDuration);
+            }
+
+            return result;
+        }
+
+        async Task<MoveDueResult> ExecuteOnce(DbConnection connection, CancellationToken moveDelayedMessagesCancellationToken)
+        {
             if (table.MoveOwnsTransaction)
             {
                 return await table

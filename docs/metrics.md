@@ -79,7 +79,7 @@ The mover finds rows that other instances store only on its next attempt. After 
 
 The lag is a histogram, not a gauge. After the mover lock moves to another instance, a gauge on the previous holder would keep exporting its last value. The bucket at 0 separates moves that observed no due message from moves that fell behind. The buckets extend to 3600 s.
 
-The move duration uses Core's short-duration buckets, from 5 ms to 10 s.
+The move duration starts after the connection opens, so waiting for a pooled connection does not count. It covers the statement and its network round trips. Without the mover lock, it also covers `BEGIN` and `COMMIT`, because the row locks last that long. A failure to open the connection records no move. The move duration uses Core's short-duration buckets, from 5 ms to 10 s.
 
 ## Seeding
 
