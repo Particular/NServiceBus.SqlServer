@@ -13,11 +13,11 @@ Each transport records on its own meter, created through the endpoint's `IMeterF
 | SQL Server | `NServiceBus.Transport.SqlServer` | `nservicebus.transport.sqlserver.` |
 | PostgreSQL | `NServiceBus.Transport.PostgreSql` | `nservicebus.transport.postgresql.` |
 
-The meter version is `0.1.0`. Names and tags can change while the version is below 1.0.0.
+The meter version is `1.0.0`. Instrument names, units, tag keys, and tag values are stable. A change that breaks them requires a new major meter version. The values `none` for the receive anchor, `disabled` for anchoring, and `independent` for the mover exist only for the `Receiving.DisableAnchoring` and `DelayedDelivery.UseIndependentMovers` switches. They disappear when the next major version of the transport removes those switches.
 
 Instrument names carry the package prefix, so they match the meter. Custom tag keys start with `nservicebus.transport.sql.` in both transports, so one filter or grouping works for both. The `sql` segment names the family of both SQL transports, not SQL Server alone. It keeps these keys out of the namespace that other transports would share: anchoring, sweeps, and the mover are concepts of the SQL transports only.
 
-A key uses the `nservicebus.transport.sql.` prefix when both transports emit it with the same meaning, which holds for keys recorded by the shared code. A key that only one transport emits uses that transport's instrument prefix, such as `nservicebus.transport.postgresql.`. If one transport changes the meaning of a shared key, that transport moves the key to its own prefix.
+A key uses the `nservicebus.transport.sql.` prefix when both transports emit it with the same meaning, which holds for keys recorded by the shared code. A key that only one transport emits uses that transport's instrument prefix, such as `nservicebus.transport.postgresql.`. If one transport changes the meaning of a shared key, that transport moves the key to its own prefix, which is a breaking change to its meter.
 
 ## Configuration as meter tags
 

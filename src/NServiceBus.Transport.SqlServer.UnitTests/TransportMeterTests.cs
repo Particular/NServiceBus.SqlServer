@@ -62,7 +62,7 @@ public class TransportMeterTests
         Assert.Multiple(() =>
         {
             Assert.That(recorder.Meter.Name, Is.EqualTo("NServiceBus.Transport.SqlServer"));
-            Assert.That(recorder.Meter.Version, Is.EqualTo("0.1.0"));
+            Assert.That(recorder.Meter.Version, Is.EqualTo("1.0.0"));
             Assert.That(recorder.Meter.Tags, Does.Contain(new KeyValuePair<string, object>("nservicebus.transport.sql.receive.anchoring", "enabled")));
         });
     }

@@ -77,7 +77,7 @@ namespace NServiceBus.Transport.Sql.Shared
             }
         }
 
-        public const string MeterVersion = "0.1.0";
+        public const string MeterVersion = "1.0.0";
         public const string DestinationTag = "messaging.destination.name";
         public const string ErrorTypeTag = "error.type";
         public const string TagPrefix = "nservicebus.transport.sql.";
