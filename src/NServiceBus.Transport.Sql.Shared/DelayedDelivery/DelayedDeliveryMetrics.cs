@@ -13,8 +13,7 @@ namespace NServiceBus.Transport.Sql.Shared
         /// <param name="meter">The transport's meter.</param>
         /// <param name="destination">The input queue that due delayed messages move to.</param>
         /// <param name="batchSize">The most messages one move takes. A move that takes this many is recorded as <see cref="MoveResult.BatchFull"/>.</param>
-        /// <param name="seedCounters">Records 0 for every counter series now, so the series exist before the first move.</param>
-        public DelayedDeliveryMetrics(Meter meter, string destination, int batchSize, bool seedCounters = false)
+        public DelayedDeliveryMetrics(Meter meter, string destination, int batchSize)
         {
             this.destination = destination;
             this.batchSize = batchSize;
@@ -28,10 +27,8 @@ namespace NServiceBus.Transport.Sql.Shared
             movedMessages = meter.CreateCounter<long>(MovedMessagesName, "{message}",
                 "Number of due delayed messages moved to the input queue.");
 
-            if (seedCounters)
-            {
-                movedMessages.Add(0, new TagList { { TransportMeter.DestinationTag, destination } });
-            }
+            // Seeded, so the series exists in a backend before the first move
+            movedMessages.Add(0, new TagList { { TransportMeter.DestinationTag, destination } });
         }
 
         public void MoveCompleted(TimeSpan duration, int moved, TimeSpan lagAfterMove)

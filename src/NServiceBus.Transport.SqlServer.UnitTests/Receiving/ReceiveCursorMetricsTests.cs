@@ -217,7 +217,7 @@ public class ReceiveCursorMetricsTests
     [Test]
     public void WhenAnchoringIsDisabled_ThenReceivesHaveNoAnchorAndNoSweepIsRecorded()
     {
-        var disabledCursor = new ReceiveCursor(anchoringEnabled: false, new ReceiveMetrics(recorder.Meter), "queue");
+        var disabledCursor = new ReceiveCursor(anchoringEnabled: false, new ReceiveMetrics(recorder.Meter, anchoringEnabled: false), "queue");
 
         disabledCursor.ReceivedRow(10);
         disabledCursor.RescanFrom(7);
@@ -272,9 +272,9 @@ public class ReceiveCursorMetricsTests
     }
 
     [Test]
-    public void WhenSeedingIsEnabled_ThenEachCounterRecordsZeroOnceForEachTrigger()
+    public void WhenAReceiverIsCreatedWithAnchoring_ThenEachSweepCounterRecordsZeroOnceForEachTrigger()
     {
-        new ReceiveMetrics(recorder.Meter, seedCounters: true).ReceiverCreated("seeded");
+        new ReceiveMetrics(recorder.Meter, anchoringEnabled: true).ReceiverCreated("seeded");
 
         Assert.Multiple(() =>
         {
@@ -290,9 +290,9 @@ public class ReceiveCursorMetricsTests
     }
 
     [Test]
-    public void WhenSeedingIsDisabled_ThenNothingIsRecordedForANewReceiver()
+    public void WhenAReceiverIsCreatedWithoutAnchoring_ThenNothingIsSeeded()
     {
-        new ReceiveMetrics(recorder.Meter).ReceiverCreated("seeded");
+        new ReceiveMetrics(recorder.Meter, anchoringEnabled: false).ReceiverCreated("seeded");
 
         Assert.That(recorder.Measurements, Is.Empty);
     }
@@ -317,7 +317,7 @@ public class ReceiveCursorMetricsTests
     public void SetUp()
     {
         recorder = new MetricsRecorder();
-        cursor = new ReceiveCursor(anchoringEnabled: true, new ReceiveMetrics(recorder.Meter), "queue");
+        cursor = new ReceiveCursor(anchoringEnabled: true, new ReceiveMetrics(recorder.Meter, anchoringEnabled: true), "queue");
     }
 
     [TearDown]

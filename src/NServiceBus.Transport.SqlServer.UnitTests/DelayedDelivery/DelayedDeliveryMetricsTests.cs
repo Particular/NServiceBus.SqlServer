@@ -17,7 +17,7 @@ public class DelayedDeliveryMetricsTests
         {
             Assert.That(recorder.Recorded(MoveDuration, (DestinationTag, "input"), (ResultTag, "drained")).Select(m => m.Value), Is.EqualTo(new[] { 0.04 }).Within(0.0001));
             Assert.That(recorder.Recorded(Lag, (DestinationTag, "input")).Select(m => m.Value), Is.EqualTo(new[] { 3.0 }));
-            Assert.That(recorder.Recorded(MovedMessages, (DestinationTag, "input")).Select(m => m.Value), Is.EqualTo(new[] { 3.0 }));
+            Assert.That(recorder.Sum(MovedMessages, (DestinationTag, "input")), Is.EqualTo(3));
         });
     }
 
@@ -35,14 +35,14 @@ public class DelayedDeliveryMetricsTests
     }
 
     [Test]
-    public void WhenAMoveTakesNoMessage_ThenNoMovedMessagesAreCounted()
+    public void WhenAMoveTakesNoMessage_ThenNoMovedMessagesAreAdded()
     {
         metrics.MoveCompleted(TimeSpan.FromMilliseconds(40), 0, TimeSpan.Zero);
 
         Assert.Multiple(() =>
         {
             Assert.That(recorder.Recorded(MoveDuration, (ResultTag, "drained")), Has.Count.EqualTo(1));
-            Assert.That(recorder.Recorded(MovedMessages), Is.Empty);
+            Assert.That(recorder.Recorded(MovedMessages).Select(m => m.Value), Is.EqualTo(new[] { 0.0 }), "only the seed");
         });
     }
 
@@ -63,7 +63,7 @@ public class DelayedDeliveryMetricsTests
         {
             Assert.That(recorder.Recorded(MoveDuration, (DestinationTag, "input"), (ResultTag, "lock_not_acquired")), Has.Count.EqualTo(1));
             Assert.That(recorder.Recorded(Lag), Is.Empty);
-            Assert.That(recorder.Recorded(MovedMessages), Is.Empty);
+            Assert.That(recorder.Recorded(MovedMessages).Select(m => m.Value), Is.EqualTo(new[] { 0.0 }), "only the seed");
         });
     }
 
@@ -93,7 +93,7 @@ public class DelayedDeliveryMetricsTests
             Assert.That(recorder.Recorded(MoveDuration).Select(m => m.Tags.Keys.Order()), Is.All.EqualTo(new[] { DestinationTag, ResultTag }.Order()));
             Assert.That(recorder.Recorded(MoveDuration).Select(m => m.Tags[ResultTag]), Is.EquivalentTo(new[] { "drained", "batch_full", "lock_not_acquired" }));
             Assert.That(recorder.Recorded(Lag), Has.Count.EqualTo(2));
-            Assert.That(recorder.Recorded(MovedMessages), Has.Count.EqualTo(2));
+            Assert.That(recorder.Recorded(MovedMessages), Has.Count.EqualTo(3), "the seed and two moves");
             Assert.That(recorder.Recorded(Lag).Select(m => m.Tags.Keys.Single()), Is.All.EqualTo(DestinationTag));
             Assert.That(recorder.Recorded(MovedMessages).Select(m => m.Tags.Keys.Single()), Is.All.EqualTo(DestinationTag));
         });
@@ -115,23 +115,9 @@ public class DelayedDeliveryMetricsTests
     }
 
     [Test]
-    public void WhenSeedingIsEnabled_ThenTheMovedMessagesCounterRecordsZeroOnce()
-    {
-        using var seededRecorder = new MetricsRecorder();
-
-        _ = new DelayedDeliveryMetrics(seededRecorder.Meter, "input", BatchSize, seedCounters: true);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(seededRecorder.Recorded(MovedMessages, (DestinationTag, "input")).Select(m => m.Value), Is.EqualTo(new[] { 0.0 }));
-            Assert.That(seededRecorder.Recorded(MoveDuration), Is.Empty, "histograms are not seeded");
-            Assert.That(seededRecorder.Recorded(Lag), Is.Empty, "histograms are not seeded");
-        });
-    }
-
-    [Test]
-    public void WhenSeedingIsDisabled_ThenNothingIsRecordedAtCreation() =>
-        Assert.That(recorder.Measurements, Is.Empty);
+    public void WhenCreated_ThenOnlyTheMovedMessagesCounterIsSeededWithZero() =>
+        Assert.That(recorder.Measurements.Select(m => (m.Instrument, m.Value, Destination: m.Tags[DestinationTag])),
+            Is.EqualTo(new[] { (MovedMessages, 0.0, (object)"input") }));
 
     [Test]
     public void WhenMeasurementsAreRecorded_ThenTheyUseTheSqlServerMeter()

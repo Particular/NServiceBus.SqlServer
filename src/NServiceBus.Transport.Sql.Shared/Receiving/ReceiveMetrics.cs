@@ -10,10 +10,10 @@ namespace NServiceBus.Transport.Sql.Shared
     sealed class ReceiveMetrics
     {
         /// <param name="meter">The transport's meter.</param>
-        /// <param name="seedCounters">Records 0 for every counter series when a receiver is created, so the series exist before the first event.</param>
-        public ReceiveMetrics(Meter meter, bool seedCounters = false)
+        /// <param name="anchoringEnabled">Without anchoring there are no sweeps, so the sweep counters are not seeded.</param>
+        public ReceiveMetrics(Meter meter, bool anchoringEnabled)
         {
-            this.seedCounters = seedCounters;
+            this.anchoringEnabled = anchoringEnabled;
 
             receiveDuration = meter.CreateHistogram(ReceiveDurationName, "s",
                 "Duration of receive queries, by the anchor they seek from and whether they received a message.",
@@ -25,11 +25,11 @@ namespace NServiceBus.Transport.Sql.Shared
         }
 
         /// <summary>
-        /// Seeds the counters for a receive address when seeding is enabled.
+        /// Records 0 for each sweep counter series of a receive address, so the series exist in a backend before the first sweep.
         /// </summary>
         public void ReceiverCreated(string queue)
         {
-            if (!seedCounters)
+            if (!anchoringEnabled)
             {
                 return;
             }
@@ -119,7 +119,7 @@ namespace NServiceBus.Transport.Sql.Shared
         // The semantic conventions' boundaries for database client operations; receives are single-row queries
         public static readonly double[] ReceiveDurationBuckets = [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10];
 
-        readonly bool seedCounters;
+        readonly bool anchoringEnabled;
         readonly Histogram<double> receiveDuration;
         readonly Counter<long> sweepRequests;
         readonly Counter<long> strandedMessages;
