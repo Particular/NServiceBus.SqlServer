@@ -13,7 +13,7 @@ Each transport records on its own meter, created through the endpoint's `IMeterF
 | SQL Server | `NServiceBus.Transport.SqlServer` | `nservicebus.transport.sqlserver.` |
 | PostgreSQL | `NServiceBus.Transport.PostgreSql` | `nservicebus.transport.postgresql.` |
 
-The meter version is `1.0.0`. Instrument names, units, tag keys, and tag values are stable. A change that breaks them requires a new major meter version. The values `none` for the receive anchor, `disabled` for anchoring, and `independent` for the mover exist only for the `Receiving.DisableAnchoring` and `DelayedDelivery.UseIndependentMovers` switches. They disappear when the next major version of the transport removes those switches.
+The meter version is `1.0.0`. Instrument names, units, tag keys, and tag values are stable. A change that breaks them requires a new major meter version. Bucket boundaries are advice and not part of this promise. They can change without a new major meter version, and an application can fix them with a metric view. The values `none` for the receive anchor, `disabled` for anchoring, and `independent` for the mover exist only for the `Receiving.DisableAnchoring` and `DelayedDelivery.UseIndependentMovers` switches. They disappear when the next major version of the transport removes those switches.
 
 Instrument names carry the package prefix, so they match the meter. Custom tag keys start with `nservicebus.transport.sql.` in both transports, so one filter or grouping works for both. The `sql` segment names the family of both SQL transports, not SQL Server alone. It keeps these keys out of the namespace that other transports would share: anchoring, sweeps, and the mover are concepts of the SQL transports only.
 
