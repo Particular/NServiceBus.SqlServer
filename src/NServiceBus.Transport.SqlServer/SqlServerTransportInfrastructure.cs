@@ -150,8 +150,7 @@ namespace NServiceBus.Transport.SqlServer
             int? delayedDeliveryBatchSize = transport.DisableDelayedDelivery ? null : transport.DelayedDelivery.GetBatchSize(independentMovers);
             transportMeter = TransportMeter.Create(hostSettings, TransportMeter.ConfigurationTags(anchoringEnabled,
                 queuePeekerOptions.HeadSweepInterval, queuePeekerOptions.Delay, delayedDeliveryBatchSize, independentMovers));
-            var seedCounters = AppContextSwitches.UseCoreOpenTelemetryV11Behavior;
-            var receiveMetrics = new ReceiveMetrics(transportMeter.Meter, seedCounters && anchoringEnabled);
+            var receiveMetrics = new ReceiveMetrics(transportMeter.Meter, seedCounters: anchoringEnabled);
 
             IExpiredMessagesPurger expiredMessagesPurger;
             bool validateExpiredIndex;
@@ -229,7 +228,7 @@ namespace NServiceBus.Transport.SqlServer
                 //Allows dispatcher to store messages in the delayed store
                 delayedMessageStore = delayedMessageTable;
                 dueDelayedMessageProcessor = new DueDelayedMessageProcessor(delayedMessageTable, connectionFactory, exceptionClassifier, batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings,
-                    new DelayedDeliveryMetrics(transportMeter.Meter, mainReceiverInputQueueAddress, batchSize, seedCounters));
+                    new DelayedDeliveryMetrics(transportMeter.Meter, mainReceiverInputQueueAddress, batchSize, seedCounters: true));
             }
 
             Receivers = receiveSettings.Select(receiveSetting =>

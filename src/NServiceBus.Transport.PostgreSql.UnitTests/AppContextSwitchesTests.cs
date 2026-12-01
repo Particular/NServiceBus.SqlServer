@@ -11,7 +11,6 @@ public class AppContextSwitchesTests
     {
         AppContext.SetSwitch(AppContextSwitches.UseIndependentDelayedMessageMoversSwitchName, false);
         AppContext.SetSwitch(AppContextSwitches.DisableReceiveAnchoringSwitchName, false);
-        AppContext.SetSwitch(AppContextSwitches.UseCoreOpenTelemetryV11BehaviorSwitchName, false);
     }
 
     [Test]
@@ -36,17 +35,5 @@ public class AppContextSwitchesTests
         AppContext.SetSwitch("NServiceBus.Transport.PostgreSql.Receiving.DisableAnchoring", true);
 
         Assert.That(AppContextSwitches.DisableReceiveAnchoring, Is.True);
-    }
-
-    [Test]
-    public void Counter_seeding_is_off_by_default() =>
-        Assert.That(AppContextSwitches.UseCoreOpenTelemetryV11Behavior, Is.False);
-
-    [Test]
-    public void Counter_seeding_follows_the_Core_switch()
-    {
-        AppContext.SetSwitch("NServiceBus.Core.OpenTelemetry.UseV11Behavior", true);
-
-        Assert.That(AppContextSwitches.UseCoreOpenTelemetryV11Behavior, Is.True);
     }
 }

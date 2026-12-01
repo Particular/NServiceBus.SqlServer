@@ -25,13 +25,4 @@ static class AppContextSwitches
         Note = "The receive anchoring opt-out and this switch will be removed in the next major version.")]
     public static bool DisableReceiveAnchoring =>
         AppContext.TryGetSwitch(DisableReceiveAnchoringSwitchName, out var isEnabled) && isEnabled;
-
-    // Core owns this switch and removes it in version 11, where its behavior becomes the default
-    public const string UseCoreOpenTelemetryV11BehaviorSwitchName = "NServiceBus.Core.OpenTelemetry.UseV11Behavior";
-
-    /// <summary>
-    /// Seeds the transport's counters at startup, as NServiceBus Core does for its own counters when this switch is set.
-    /// </summary>
-    public static bool UseCoreOpenTelemetryV11Behavior =>
-        AppContext.TryGetSwitch(UseCoreOpenTelemetryV11BehaviorSwitchName, out var isEnabled) && isEnabled;
 }

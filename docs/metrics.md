@@ -83,7 +83,7 @@ The move duration starts after the connection opens, so waiting for a pooled con
 
 ## Seeding
 
-A backend does not know a counter until the counter records a value. When the `NServiceBus.Core.OpenTelemetry.UseV11Behavior` switch is set, the transport records 0 at startup for each counter series, as Core does for its own counters ([Particular/NServiceBus#8045](https://github.com/Particular/NServiceBus/pull/8045)). The transport reads Core's switch name so that one setting controls both.
+A backend does not know a counter until the counter records a value. At startup, the transport records 0 for each counter series, the approach Core takes for its own counters ([Particular/NServiceBus#8045](https://github.com/Particular/NServiceBus/pull/8045)). No setting turns the seeding off.
 
 - `sweep.requests` and `sweep.stranded_messages`: one series per receive address and trigger, only when anchoring is enabled.
 - `delayed_delivery.moved_messages`: one series for the input queue, only with native delayed delivery.
