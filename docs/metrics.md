@@ -21,7 +21,7 @@ A key uses the `nservicebus.transport.sql.` prefix when both transports emit it 
 
 ## Configuration
 
-The transport does not record its switches and settings as tags. They follow from the transport configuration, which the operator controls, and they do not change while the endpoint runs. NServiceBus Core takes the same approach: an application that wants deployment metadata in its metrics backend adds it to its OpenTelemetry Resource. The startup diagnostics file records the delayed delivery batch size, including its default, and whether a single mover moves due messages.
+The transport does not record its switches and settings as tags. They follow from the transport configuration, which the operator controls, and they do not change while the endpoint runs. NServiceBus Core takes the same approach: an application that wants deployment metadata in its metrics backend adds it to its OpenTelemetry Resource. The startup diagnostics file records the values the transport uses. Under `Receiving`, it records whether anchoring is enabled, the head sweep interval after its 1 second minimum, and the peek delay. Under `DelayedDelivery`, it records the batch size, including its default, and whether a single mover moves due messages.
 
 ## Instruments
 

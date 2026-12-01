@@ -144,6 +144,13 @@ namespace NServiceBus.Transport.SqlServer
                 Logger.Warn($"The '{AppContextSwitches.DisableReceiveAnchoringSwitchName}' switch is set. Receives and peeks read from the head of the queue. This fallback will be removed in the next major version. If you depend on it, report why at https://github.com/Particular/NServiceBus.SqlServer/issues/1856.");
             }
 
+            diagnostics.Add("Receiving", new
+            {
+                Anchoring = anchoringEnabled,
+                queuePeekerOptions.HeadSweepInterval,
+                PeekDelay = queuePeekerOptions.Delay
+            });
+
             var queuePeeker = new QueuePeeker(connectionFactory, exceptionClassifier, queuePeekerOptions.Delay);
             transportMeter = TransportMeter.Create(hostSettings);
             var receiveMetrics = new ReceiveMetrics(transportMeter.Meter, anchoringEnabled);
