@@ -11,9 +11,9 @@ using Sql.Shared;
 /// </summary>
 sealed class MetricsRecorder : IMeterFactory
 {
-    public MetricsRecorder(IEnumerable<KeyValuePair<string, object>> meterTags = null)
+    public MetricsRecorder()
     {
-        transportMeter = new TransportMeter(this, meterTags);
+        transportMeter = new TransportMeter(this);
 
         listener.InstrumentPublished = (instrument, meterListener) =>
         {

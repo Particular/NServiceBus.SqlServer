@@ -13,25 +13,15 @@ Each transport records on its own meter, created through the endpoint's `IMeterF
 | SQL Server | `NServiceBus.Transport.SqlServer` | `nservicebus.transport.sqlserver.` |
 | PostgreSQL | `NServiceBus.Transport.PostgreSql` | `nservicebus.transport.postgresql.` |
 
-The meter version is `1.0.0`. Instrument names, units, tag keys, and tag values are stable. A change that breaks them requires a new major meter version. Bucket boundaries are advice and not part of this promise. They can change without a new major meter version, and an application can fix them with a metric view. The values `none` for the receive anchor, `disabled` for anchoring, and `independent` for the mover exist only for the `Receiving.DisableAnchoring` and `DelayedDelivery.UseIndependentMovers` switches. They disappear when the next major version of the transport removes those switches.
+The meter version is `1.0.0`. Instrument names, units, tag keys, and tag values are stable. A change that breaks them requires a new major meter version. Bucket boundaries are advice and not part of this promise. They can change without a new major meter version, and an application can fix them with a metric view. The receive anchor value `none` exists only for the `Receiving.DisableAnchoring` switch. It disappears when the next major version of the transport removes that switch.
 
 Instrument names carry the package prefix, so they match the meter. Custom tag keys start with `nservicebus.transport.sql.` in both transports, so one filter or grouping works for both. The `sql` segment names the family of both SQL transports, not SQL Server alone. It keeps these keys out of the namespace that other transports would share: anchoring, sweeps, and the mover are concepts of the SQL transports only.
 
 A key uses the `nservicebus.transport.sql.` prefix when both transports emit it with the same meaning, which holds for keys recorded by the shared code. A key that only one transport emits uses that transport's instrument prefix, such as `nservicebus.transport.postgresql.`. If one transport changes the meaning of a shared key, that transport moves the key to its own prefix, which is a breaking change to its meter.
 
-## Configuration as meter tags
+## Configuration
 
-Measurements alone do not show which switches and settings an instance runs with. The transport adds them to the meter as tags, which exporters send as instrumentation scope attributes. The values are fixed for the lifetime of the meter, so they add no series to a measurement. The OpenTelemetry Prometheus compatibility specification maps scope attributes to `otel_scope_<key>` labels, so a configuration change starts new series.
-
-| Meter tag | Value |
-|---|---|
-| `nservicebus.transport.sql.receive.anchoring` | `enabled`, or `disabled` when the `Receiving.DisableAnchoring` switch is set |
-| `nservicebus.transport.sql.head_sweep_interval` | `HeadSweepInterval` in seconds, after the 1 second minimum |
-| `nservicebus.transport.sql.peek_delay` | `QueuePeekerOptions.Delay` in seconds |
-| `nservicebus.transport.sql.delayed_delivery.mover` | `single`, or `independent` when the `DelayedDelivery.UseIndependentMovers` switch is set; absent without native delayed delivery |
-| `nservicebus.transport.sql.delayed_delivery.batch_size` | the batch size the mover uses; absent without native delayed delivery |
-
-The transport sorts the meter tags by key. The .NET 10 `DefaultMeterFactory` can return an existing meter for an unsorted tag list that differs from it in one value ([dotnet/runtime#132178](https://github.com/dotnet/runtime/pull/132178)). A second endpoint in the same process would then report the first endpoint's settings. Sorted lists compare correctly.
+The transport does not record its switches and settings as tags. They follow from the transport configuration, which the operator controls, and they do not change while the endpoint runs. NServiceBus Core takes the same approach: an application that wants deployment metadata in its metrics backend adds it to its OpenTelemetry Resource. The startup diagnostics file records the delayed delivery batch size, including its default, and whether a single mover moves due messages.
 
 ## Instruments
 
