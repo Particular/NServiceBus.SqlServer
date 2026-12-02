@@ -65,6 +65,87 @@ namespace NServiceBus.Transport.SqlServer.IntegrationTests
         }
 
         [Test]
+        public async Task Locked_move_reports_how_long_the_earliest_message_left_behind_has_been_due()
+        {
+            await StoreDueMessages(3, CancellationToken);
+            var table = CreateLockedTable();
+
+            var result = await MoveWithoutTransaction(table, 1, CancellationToken);
+
+            Assert.That(result, Is.InstanceOf<MoveDueResult.Moved>().With.Property(nameof(MoveDueResult.Moved.Lag)).GreaterThanOrEqualTo(StoredMessagesDueFor - LagTolerance));
+        }
+
+        [Test]
+        public async Task Unlocked_move_reports_how_long_the_earliest_message_left_behind_has_been_due()
+        {
+            await StoreDueMessages(3, CancellationToken);
+            var table = CreateUnlockedTable();
+
+            var result = await MoveInTransaction(table, 1, CancellationToken);
+
+            Assert.That(result, Is.InstanceOf<MoveDueResult.Moved>().With.Property(nameof(MoveDueResult.Moved.Lag)).GreaterThanOrEqualTo(StoredMessagesDueFor - LagTolerance));
+        }
+
+        [Test]
+        public async Task Locked_move_reports_how_many_messages_it_moved_also_when_it_empties_the_table()
+        {
+            await StoreDueMessages(3, CancellationToken);
+            var table = CreateLockedTable();
+
+            var fullBatch = await MoveWithoutTransaction(table, 2, CancellationToken);
+            var rest = await MoveWithoutTransaction(table, 10, CancellationToken);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(fullBatch, Is.InstanceOf<MoveDueResult.Moved>().With.Property(nameof(MoveDueResult.Moved.MovedMessages)).EqualTo(2));
+                Assert.That(rest, Is.EqualTo(new MoveDueResult.Moved(DateTime.MinValue, 1)));
+            }
+        }
+
+        [Test]
+        public async Task Unlocked_move_reports_how_many_messages_it_moved_also_when_it_empties_the_table()
+        {
+            await StoreDueMessages(3, CancellationToken);
+            var table = CreateUnlockedTable();
+
+            var fullBatch = await MoveInTransaction(table, 2, CancellationToken);
+            var rest = await MoveInTransaction(table, 10, CancellationToken);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(fullBatch, Is.InstanceOf<MoveDueResult.Moved>().With.Property(nameof(MoveDueResult.Moved.MovedMessages)).EqualTo(2));
+                Assert.That(rest, Is.EqualTo(new MoveDueResult.Moved(DateTime.MinValue, 1)));
+            }
+        }
+
+        [Test]
+        public async Task Locked_move_on_an_empty_table_returns_a_row_without_moved_messages()
+        {
+            var result = await MoveWithoutTransaction(CreateLockedTable(), 10, CancellationToken);
+
+            Assert.That(result, Is.EqualTo(new MoveDueResult.Moved(DateTime.MinValue, 0)));
+        }
+
+        [Test]
+        public async Task Unlocked_move_on_an_empty_table_returns_a_row_without_moved_messages()
+        {
+            var result = await MoveInTransaction(CreateUnlockedTable(), 10, CancellationToken);
+
+            Assert.That(result, Is.EqualTo(new MoveDueResult.Moved(DateTime.MinValue, 0)));
+        }
+
+        [Test]
+        public async Task Move_reports_no_lag_when_no_due_message_is_left()
+        {
+            await StoreDueMessages(3, CancellationToken);
+            var table = CreateLockedTable();
+
+            var result = await MoveWithoutTransaction(table, 10, CancellationToken);
+
+            Assert.That(result, Is.InstanceOf<MoveDueResult.Moved>().With.Property(nameof(MoveDueResult.Moved.Lag)).EqualTo(TimeSpan.Zero));
+        }
+
+        [Test]
         public async Task Second_mover_skips_while_lock_is_held_and_rest_move_after_holder_commits()
         {
             await StoreDueMessages(4, CancellationToken);
@@ -427,7 +508,7 @@ ALTER TABLE #FailingInput ALTER COLUMN CorrelationId varchar(255) NOT NULL;";
             for (var i = 0; i < count; i++)
             {
                 using var command = connection.CreateCommand();
-                command.CommandText = $"INSERT INTO {table.QualifiedTableName} (Headers, Body, Due) VALUES (N'{{}}', 0x00, DATEADD(s, -10, GETUTCDATE()))";
+                command.CommandText = $"INSERT INTO {table.QualifiedTableName} (Headers, Body, Due) VALUES (N'{{}}', 0x00, DATEADD(s, -{StoredMessagesDueFor.TotalSeconds}, GETUTCDATE()))";
                 await command.ExecuteNonQueryAsync(cancellationToken);
             }
         }
@@ -502,6 +583,9 @@ EXEC @executeInCatalog @createSchema;";
         }
 
         static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
+
+        static readonly TimeSpan StoredMessagesDueFor = TimeSpan.FromSeconds(10);
+        static readonly TimeSpan LagTolerance = TimeSpan.FromSeconds(1);
 
         sealed record OpenTx(SqlConnection Connection, SqlTransaction Transaction) : IDisposable
         {

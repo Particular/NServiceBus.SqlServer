@@ -47,6 +47,59 @@ public class When_moving_due_delayed_messages_with_lock
     }
 
     [Test]
+    public async Task Locked_move_reports_how_many_messages_it_moved_also_when_it_empties_the_table()
+    {
+        await StoreDueMessages(3, CancellationToken);
+        var command = new MoveDueDelayedMessagesWithLockCommand(sqlConstants, delayedTable.QualifiedTableName, inputTable.QualifiedTableName);
+        var table = new DelayedMessageTable(sqlConstants, delayedTable.QualifiedTableName, command);
+
+        var fullBatch = await Move(table, 2, CancellationToken);
+        var rest = await Move(table, 10, CancellationToken);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(fullBatch, Is.InstanceOf<MoveDueResult.Moved>().With.Property(nameof(MoveDueResult.Moved.MovedMessages)).EqualTo(2));
+            Assert.That(rest, Is.EqualTo(new MoveDueResult.Moved(DateTime.MinValue, 1)));
+            Assert.That(await Count(inputTable, CancellationToken), Is.EqualTo(3));
+        }
+    }
+
+    [Test]
+    public async Task Unlocked_move_reports_how_many_messages_it_moved_and_ignores_them_for_the_next_due_time()
+    {
+        await StoreDueMessages(3, CancellationToken);
+        var command = new MoveDueDelayedMessagesCommand(sqlConstants, delayedTable.QualifiedTableName, inputTable.QualifiedTableName);
+        var table = new DelayedMessageTable(sqlConstants, delayedTable.QualifiedTableName, command);
+
+        var fullBatch = await MoveInTransaction(table, 2, CancellationToken);
+        var rest = await MoveInTransaction(table, 10, CancellationToken);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(fullBatch, Is.InstanceOf<MoveDueResult.Moved>().With.Property(nameof(MoveDueResult.Moved.MovedMessages)).EqualTo(2));
+            Assert.That(fullBatch, Is.InstanceOf<MoveDueResult.Moved>().With.Property(nameof(MoveDueResult.Moved.Lag)).GreaterThan(TimeSpan.FromSeconds(5)));
+            Assert.That(rest, Is.EqualTo(new MoveDueResult.Moved(DateTime.MinValue, 1)));
+            Assert.That(await Count(delayedTable, CancellationToken), Is.Zero);
+            Assert.That(await Count(inputTable, CancellationToken), Is.EqualTo(3));
+        }
+    }
+
+    [Test]
+    public async Task Moves_on_an_empty_table_return_a_row_without_moved_messages()
+    {
+        var locked = new DelayedMessageTable(sqlConstants, delayedTable.QualifiedTableName,
+            new MoveDueDelayedMessagesWithLockCommand(sqlConstants, delayedTable.QualifiedTableName, inputTable.QualifiedTableName));
+        var unlocked = new DelayedMessageTable(sqlConstants, delayedTable.QualifiedTableName,
+            new MoveDueDelayedMessagesCommand(sqlConstants, delayedTable.QualifiedTableName, inputTable.QualifiedTableName));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await Move(locked, 10, CancellationToken), Is.EqualTo(new MoveDueResult.Moved(DateTime.MinValue, 0)));
+            Assert.That(await MoveInTransaction(unlocked, 10, CancellationToken), Is.EqualTo(new MoveDueResult.Moved(DateTime.MinValue, 0)));
+        }
+    }
+
+    [Test]
     public async Task Failed_insert_keeps_the_messages_and_frees_the_key()
     {
         await StoreDueMessages(2, CancellationToken);
@@ -102,10 +155,21 @@ public class When_moving_due_delayed_messages_with_lock
         }
     }
 
-    static async Task<MoveDueResult> Move(DelayedMessageTable table, CancellationToken cancellationToken)
+    static Task<MoveDueResult> Move(DelayedMessageTable table, CancellationToken cancellationToken) => Move(table, 10, cancellationToken);
+
+    static async Task<MoveDueResult> Move(DelayedMessageTable table, int batchSize, CancellationToken cancellationToken)
     {
         await using var connection = await OpenConnection(cancellationToken);
-        return await table.MoveDueMessages(10, connection, null, cancellationToken);
+        return await table.MoveDueMessages(batchSize, connection, null, cancellationToken);
+    }
+
+    static async Task<MoveDueResult> MoveInTransaction(DelayedMessageTable table, int batchSize, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenConnection(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var result = await table.MoveDueMessages(batchSize, connection, transaction, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
     }
 
     static async Task<NpgsqlConnection> OpenConnection(CancellationToken cancellationToken)

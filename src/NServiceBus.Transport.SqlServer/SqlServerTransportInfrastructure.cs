@@ -15,6 +15,24 @@ namespace NServiceBus.Transport.SqlServer
     {
         public async Task Initialize(CancellationToken cancellationToken = default)
         {
+            var initialized = false;
+            try
+            {
+                await InitializeCore(cancellationToken).ConfigureAwait(false);
+                initialized = true;
+            }
+            finally
+            {
+                // The caller never receives an infrastructure that failed to initialize, so Shutdown cannot dispose the meter
+                if (!initialized)
+                {
+                    transportMeter?.Dispose();
+                }
+            }
+        }
+
+        async Task InitializeCore(CancellationToken cancellationToken)
+        {
             connectionFactory = CreateConnectionFactory();
 
             var connectionString = transport.ConnectionString;
@@ -126,7 +144,16 @@ namespace NServiceBus.Transport.SqlServer
                 Logger.Warn($"The '{AppContextSwitches.DisableReceiveAnchoringSwitchName}' switch is set. Receives and peeks read from the head of the queue. This fallback will be removed in the next major version. If you depend on it, report why at https://github.com/Particular/NServiceBus.SqlServer/issues/1856.");
             }
 
+            diagnostics.Add("Receiving", new
+            {
+                Anchoring = anchoringEnabled,
+                queuePeekerOptions.HeadSweepInterval,
+                PeekDelay = queuePeekerOptions.Delay
+            });
+
             var queuePeeker = new QueuePeeker(connectionFactory, exceptionClassifier, queuePeekerOptions.Delay);
+            transportMeter = TransportMeter.Create(hostSettings);
+            var receiveMetrics = new ReceiveMetrics(transportMeter.Meter, anchoringEnabled);
 
             IExpiredMessagesPurger expiredMessagesPurger;
             bool validateExpiredIndex;
@@ -203,19 +230,21 @@ namespace NServiceBus.Transport.SqlServer
 
                 //Allows dispatcher to store messages in the delayed store
                 delayedMessageStore = delayedMessageTable;
-                dueDelayedMessageProcessor = new DueDelayedMessageProcessor(delayedMessageTable, connectionFactory, exceptionClassifier, batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings);
+                dueDelayedMessageProcessor = new DueDelayedMessageProcessor(delayedMessageTable, connectionFactory, exceptionClassifier, batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings,
+                    new DelayedDeliveryMetrics(transportMeter.Meter, mainReceiverInputQueueAddress, batchSize));
             }
 
             Receivers = receiveSettings.Select(receiveSetting =>
             {
                 var receiveAddress = ToTransportAddress(receiveSetting.ReceiveAddress);
+                receiveMetrics.ReceiverCreated(receiveAddress);
                 ISubscriptionManager subscriptionManager = transport.SupportsPublishSubscribe
                     ? new SubscriptionManager(subscriptionStore, hostSettings.Name, receiveAddress)
                     : new NoOpSubscriptionManager();
 
                 return new SqlServerMessageReceiver(transport, receiveSetting.Id, receiveAddress, receiveSetting.ErrorQueue, hostSettings.CriticalErrorAction, processStrategyFactory, queueFactory, queuePurger,
                     expiredMessagesPurger,
-                    queuePeeker, anchoringEnabled, queuePeekerOptions.HeadSweepInterval, schemaVerification, transport.TimeToWaitBeforeTriggeringCircuitBreaker, subscriptionManager, receiveSetting.PurgeOnStartup, exceptionClassifier, TimeProvider.System);
+                    queuePeeker, anchoringEnabled, queuePeekerOptions.HeadSweepInterval, receiveMetrics, schemaVerification, transport.TimeToWaitBeforeTriggeringCircuitBreaker, subscriptionManager, receiveSetting.PurgeOnStartup, exceptionClassifier, TimeProvider.System);
 
             }).ToDictionary<MessageReceiver, string, IMessageReceiver>(receiver => receiver.Id, receiver => receiver);
 
@@ -363,6 +392,7 @@ namespace NServiceBus.Transport.SqlServer
             finally
             {
                 (subscriptionStore as IDisposable)?.Dispose();
+                transportMeter?.Dispose();
             }
         }
 
@@ -372,6 +402,7 @@ namespace NServiceBus.Transport.SqlServer
         ConnectionAttributes connectionAttributes;
         QueueAddressTranslator addressTranslator;
         DueDelayedMessageProcessor dueDelayedMessageProcessor;
+        TransportMeter transportMeter;
         Dictionary<string, object> diagnostics = [];
         DbConnectionFactory connectionFactory;
         ISubscriptionStore subscriptionStore;

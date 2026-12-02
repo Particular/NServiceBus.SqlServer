@@ -24,6 +24,7 @@ class PostgreSqlTransportInfrastructure(
     readonly PostgreSqlConstants sqlConstants = new();
 
     DueDelayedMessageProcessor dueDelayedMessageProcessor;
+    TransportMeter transportMeter;
     QueueAddressTranslator addressTranslator;
     TableBasedQueueCache tableBasedQueueCache;
     ISubscriptionStore subscriptionStore;
@@ -49,6 +50,7 @@ class PostgreSqlTransportInfrastructure(
         finally
         {
             (subscriptionStore as IDisposable)?.Dispose();
+            transportMeter?.Dispose();
         }
     }
 
@@ -65,6 +67,24 @@ class PostgreSqlTransportInfrastructure(
     }
 
     public async Task Initialize(CancellationToken cancellationToken = new())
+    {
+        var initialized = false;
+        try
+        {
+            await InitializeCore(cancellationToken).ConfigureAwait(false);
+            initialized = true;
+        }
+        finally
+        {
+            // The caller never receives an infrastructure that failed to initialize, so Shutdown cannot dispose the meter
+            if (!initialized)
+            {
+                transportMeter?.Dispose();
+            }
+        }
+    }
+
+    async Task InitializeCore(CancellationToken cancellationToken)
     {
         connectionFactory = CreateConnectionFactory();
 
@@ -149,7 +169,16 @@ class PostgreSqlTransportInfrastructure(
             Logger.Warn($"The '{AppContextSwitches.DisableReceiveAnchoringSwitchName}' switch is set. Receives and peeks read from the head of the queue. This fallback will be removed in the next major version. If you depend on it, report why at https://github.com/Particular/NServiceBus.SqlServer/issues/1856.");
         }
 
+        diagnostics.Add("Receiving", new
+        {
+            Anchoring = anchoringEnabled,
+            queuePeekerOptions.HeadSweepInterval,
+            PeekDelay = queuePeekerOptions.Delay
+        });
+
         var queuePeeker = new QueuePeeker(connectionFactory, exceptionClassifier, queuePeekerOptions.Delay);
+        transportMeter = TransportMeter.Create(hostSettings);
+        var receiveMetrics = new ReceiveMetrics(transportMeter.Meter, anchoringEnabled);
 
         var queueFactory = new Func<string, PostgreSqlTableBasedQueue>(queueName => new PostgreSqlTableBasedQueue(sqlConstants,
             addressTranslator.Parse(queueName).QualifiedTableName, queueName, true));
@@ -202,12 +231,14 @@ class PostgreSqlTransportInfrastructure(
             //Allows dispatcher to store messages in the delayed store
             delayedMessageStore = delayedMessageTable;
             dueDelayedMessageProcessor = new DueDelayedMessageProcessor(delayedMessageTable, connectionFactory, exceptionClassifier,
-                batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings);
+                batchSize, transport.TimeToWaitBeforeTriggeringCircuitBreaker, hostSettings,
+                new DelayedDeliveryMetrics(transportMeter.Meter, mainReceiverInputQueueAddress, batchSize));
         }
 
         Receivers = receiveSettings.Select(receiveSetting =>
         {
             var receiveAddress = ToTransportAddress(receiveSetting.ReceiveAddress);
+            receiveMetrics.ReceiverCreated(receiveAddress);
             ISubscriptionManager subscriptionManager = transport.SupportsPublishSubscribe
                 ? new SubscriptionManager(subscriptionStore, hostSettings.Name, receiveAddress)
                 : new NoOpSubscriptionManager();
@@ -219,7 +250,7 @@ class PostgreSqlTransportInfrastructure(
 
             return new MessageReceiver(transport, receiveSetting.Id, receiveAddress, receiveSetting.ErrorQueue,
                 hostSettings.CriticalErrorAction, processStrategyFactory, queueFactory, queuePurger,
-                queuePeeker, anchoringEnabled, queuePeekerOptions.HeadSweepInterval, transport.TimeToWaitBeforeTriggeringCircuitBreaker,
+                queuePeeker, anchoringEnabled, queuePeekerOptions.HeadSweepInterval, receiveMetrics, transport.TimeToWaitBeforeTriggeringCircuitBreaker,
                 subscriptionManager, receiveSetting.PurgeOnStartup, exceptionClassifier, TimeProvider.System);
         }).ToDictionary<MessageReceiver, string, IMessageReceiver>(receiver => receiver.Id, receiver => receiver);
 

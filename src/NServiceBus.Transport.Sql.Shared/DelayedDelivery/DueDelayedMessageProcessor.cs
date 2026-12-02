@@ -1,6 +1,8 @@
 namespace NServiceBus.Transport.Sql.Shared
 {
     using System;
+    using System.Data.Common;
+    using System.Diagnostics;
     using System.Threading;
     using System.Threading.Tasks;
     using Logging;
@@ -10,9 +12,10 @@ namespace NServiceBus.Transport.Sql.Shared
         const long MaxLockRetryMilliseconds = 1000;
 
         public DueDelayedMessageProcessor(DelayedMessageTable table, DbConnectionFactory connectionFactory, IExceptionClassifier exceptionClassifier,
-            int batchSize, TimeSpan waitTimeCircuitBreaker, HostSettings hostSettings)
+            int batchSize, TimeSpan waitTimeCircuitBreaker, HostSettings hostSettings, DelayedDeliveryMetrics metrics)
         {
             this.hostSettings = hostSettings;
+            this.metrics = metrics;
             this.waitTimeCircuitBreaker = waitTimeCircuitBreaker;
             this.table = table;
             this.connectionFactory = connectionFactory;
@@ -62,7 +65,7 @@ namespace NServiceBus.Transport.Sql.Shared
                 {
                     try
                     {
-                        var result = await ExecuteOnce(moveDelayedMessagesCancellationToken).ConfigureAwait(false);
+                        var result = await ExecuteOnceAndRecordMetrics(moveDelayedMessagesCancellationToken).ConfigureAwait(false);
 
                         dueDelayedMessageProcessorCircuitBreaker.Success();
 
@@ -71,8 +74,8 @@ namespace NServiceBus.Transport.Sql.Shared
                             case MoveDueResult.LockNotAcquired:
                                 await Task.Delay(NextLockRetryDelay(MaxLockRetryMilliseconds, Random.Shared), moveDelayedMessagesCancellationToken).ConfigureAwait(false);
                                 break;
-                            case MoveDueResult.Moved(var nextDue):
-                                backOffStrategy.RegisterNewDueTime(nextDue);
+                            case MoveDueResult.Moved moved:
+                                backOffStrategy.RegisterNewDueTime(moved.NextDue);
                                 await backOffStrategy.WaitForNextExecution(moveDelayedMessagesCancellationToken)
                                     .ConfigureAwait(false);
                                 break;
@@ -98,12 +101,44 @@ namespace NServiceBus.Transport.Sql.Shared
             }
         }
 
-        async Task<MoveDueResult> ExecuteOnce(CancellationToken moveDelayedMessagesCancellationToken)
+        async Task<MoveDueResult> ExecuteOnceAndRecordMetrics(CancellationToken moveDelayedMessagesCancellationToken)
         {
+            MoveDueResult result;
+            TimeSpan moveDuration;
             var connection = await connectionFactory.OpenNewConnection(moveDelayedMessagesCancellationToken)
                        .ConfigureAwait(false);
-            await using var connectionDisposer = connection.ConfigureAwait(false);
+            await using (connection.ConfigureAwait(false))
+            {
+                // Started after the connection opens, so waiting for a pooled connection does not count as move time
+                var moveStarted = Stopwatch.GetTimestamp();
+                try
+                {
+                    result = await ExecuteOnce(connection, moveDelayedMessagesCancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (!exceptionClassifier.IsOperationCancelled(ex, moveDelayedMessagesCancellationToken))
+                {
+                    metrics.MoveFailed(Stopwatch.GetElapsedTime(moveStarted), ex);
+                    throw;
+                }
 
+                moveDuration = Stopwatch.GetElapsedTime(moveStarted);
+            }
+
+            // Recorded after the connection is returned, so a failed disposal is not reported as a completed move
+            if (result is MoveDueResult.Moved moved)
+            {
+                metrics.MoveCompleted(moveDuration, moved.MovedMessages, moved.Lag);
+            }
+            else
+            {
+                metrics.MoverLockNotAcquired(moveDuration);
+            }
+
+            return result;
+        }
+
+        async Task<MoveDueResult> ExecuteOnce(DbConnection connection, CancellationToken moveDelayedMessagesCancellationToken)
+        {
             if (table.MoveOwnsTransaction)
             {
                 return await table
@@ -137,6 +172,7 @@ namespace NServiceBus.Transport.Sql.Shared
 
         readonly TimeSpan waitTimeCircuitBreaker;
         readonly HostSettings hostSettings;
+        readonly DelayedDeliveryMetrics metrics;
         readonly DelayedMessageTable table;
         readonly DbConnectionFactory connectionFactory;
         readonly IExceptionClassifier exceptionClassifier;

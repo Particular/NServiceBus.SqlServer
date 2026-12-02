@@ -99,6 +99,49 @@ public class MessageReceiverStrandedRowTests
     }
 
     [Test]
+    public async Task WhenThePeekFindsARowBehindTheAnchor_ThenThePeekSweepAndTheStrandedMessageAreCountedForTheQueue()
+    {
+        const long strandedRowVersion = 5;
+        const int receivesBeforeStranding = 10;
+        var queue = new InMemoryQueue(rowVersions: Enumerable.Range(start: 20, count: 100));
+        var peeker = new ScriptedPeeker(
+            new PeekResult(messageCount: 100, lowestRowVersion: 20),
+            new PeekResult(messageCount: 1, lowestRowVersion: strandedRowVersion),
+            PeekResult.Empty);
+
+        var strandedReceived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        queue.OnReceive = (_, receiveNumber, rowVersion) =>
+        {
+            if (receiveNumber == receivesBeforeStranding)
+            {
+                queue.Add(strandedRowVersion);
+            }
+
+            if (rowVersion == strandedRowVersion)
+            {
+                strandedReceived.TrySetResult();
+            }
+        };
+
+        using var recorder = new MetricsRecorder();
+        var receiver = CreateReceiver(queue, peeker, new FakeTimeProvider(), headSweepInterval: TimeSpan.FromDays(999), receiveMetrics: new ReceiveMetrics(recorder.Meter, anchoringEnabled: true));
+
+        await receiver.Initialize(new PushRuntimeSettings(4), (_, _) => Task.CompletedTask, (_, _) => Task.FromResult(ErrorHandleResult.Handled), CancellationToken);
+        await receiver.StartReceive(CancellationToken);
+        var completed = await Task.WhenAny(strandedReceived.Task, Task.Delay(TimeSpan.FromSeconds(10), CancellationToken));
+        await receiver.StopReceive(CancellationToken);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(completed, Is.SameAs(strandedReceived.Task), "the next peek should have moved the anchor back to the stranded row");
+            Assert.That(recorder.Sum("nservicebus.transport.sqlserver.sweep.requests", ("messaging.destination.name", "queue"), ("nservicebus.transport.sql.sweep.trigger", "peek")), Is.EqualTo(1));
+            Assert.That(recorder.Sum("nservicebus.transport.sqlserver.sweep.stranded_messages", ("messaging.destination.name", "queue"), ("nservicebus.transport.sql.sweep.trigger", "peek")), Is.EqualTo(1));
+            Assert.That(recorder.Recorded("nservicebus.transport.sqlserver.receive.duration", ("nservicebus.transport.sql.receive.result", "message")), Has.Count.EqualTo(101));
+        });
+    }
+
+    [Test]
     public async Task WhenProcessingABatch_AndTheSweepIntervalHasNotPassed_ReceivesContinueFromTheAnchor()
     {
         var headSweepInterval = TimeSpan.FromDays(999); // The sweep never runs.
@@ -203,7 +246,7 @@ public class MessageReceiverStrandedRowTests
 
     const long HeadOfQueue = 0;
 
-    static MessageReceiver CreateReceiver(InMemoryQueue queue, IPeekMessagesInQueue peeker, TimeProvider timeProvider, TimeSpan? headSweepInterval = null)
+    static MessageReceiver CreateReceiver(InMemoryQueue queue, IPeekMessagesInQueue peeker, TimeProvider timeProvider, TimeSpan? headSweepInterval = null, ReceiveMetrics receiveMetrics = null)
     {
         var classifier = new SqlServerExceptionClassifier();
 
@@ -219,6 +262,7 @@ public class MessageReceiverStrandedRowTests
             peeker,
             true,
             headSweepInterval ?? TimeSpan.FromSeconds(1),
+            receiveMetrics,
             TimeSpan.FromSeconds(30),
             new FakeSubscriptionManager(),
             false,

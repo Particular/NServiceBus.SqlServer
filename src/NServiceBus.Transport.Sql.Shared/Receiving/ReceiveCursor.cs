@@ -1,5 +1,6 @@
 namespace NServiceBus.Transport.Sql.Shared
 {
+    using System;
     using System.Threading;
 
     /// <summary>
@@ -43,13 +44,14 @@ namespace NServiceBus.Transport.Sql.Shared
     /// the anchor was read, so the receive was a sweep receive; that is how the two kinds of receive are told apart.
     /// </para>
     /// </remarks>
-    class ReceiveCursor(bool anchoringEnabled)
+    class ReceiveCursor(bool anchoringEnabled, ReceiveMetrics metrics = null, string queue = null)
     {
         public ReceiveAnchor GetAnchor()
         {
             lock (stateLock)
             {
-                return new ReceiveAnchor(sweepAnchor != NoSweep ? sweepAnchor : highestReceivedRowVersion, sweepGeneration);
+                var sweeping = sweepAnchor != NoSweep;
+                return new ReceiveAnchor(sweeping ? sweepAnchor : highestReceivedRowVersion, sweepGeneration, sweeping);
             }
         }
 
@@ -64,16 +66,23 @@ namespace NServiceBus.Transport.Sql.Shared
         public void ApplyPeekResult(long lowestRowVersion)
         {
             var seekAfter = lowestRowVersion - 1;
+            bool sweepRequested;
             lock (stateLock)
             {
-                if (seekAfter < highestReceivedRowVersion)
+                sweepRequested = seekAfter < highestReceivedRowVersion;
+                if (sweepRequested)
                 {
-                    RequestSweep(seekAfter);
+                    RequestSweep(seekAfter, SweepTrigger.Peek);
                 }
                 else
                 {
                     AdvanceHighestReceived(seekAfter);
                 }
+            }
+
+            if (sweepRequested)
+            {
+                metrics?.SweepRequested(queue, SweepTrigger.Peek);
             }
         }
 
@@ -82,12 +91,19 @@ namespace NServiceBus.Transport.Sql.Shared
         /// </summary>
         public void SweepFromHead()
         {
+            bool sweepRequested;
             lock (stateLock)
             {
-                if (highestReceivedRowVersion > 0)
+                sweepRequested = highestReceivedRowVersion > 0;
+                if (sweepRequested)
                 {
-                    RequestSweep(0);
+                    RequestSweep(0, SweepTrigger.HeadSweepInterval);
                 }
+            }
+
+            if (sweepRequested)
+            {
+                metrics?.SweepRequested(queue, SweepTrigger.HeadSweepInterval);
             }
         }
 
@@ -97,12 +113,19 @@ namespace NServiceBus.Transport.Sql.Shared
         public void RescanFrom(long rowVersion)
         {
             var seekAfter = rowVersion - 1;
+            bool sweepRequested;
             lock (stateLock)
             {
-                if (seekAfter < highestReceivedRowVersion)
+                sweepRequested = seekAfter < highestReceivedRowVersion;
+                if (sweepRequested)
                 {
-                    RequestSweep(seekAfter);
+                    RequestSweep(seekAfter, SweepTrigger.Rollback);
                 }
+            }
+
+            if (sweepRequested)
+            {
+                metrics?.SweepRequested(queue, SweepTrigger.Rollback);
             }
         }
 
@@ -113,34 +136,65 @@ namespace NServiceBus.Transport.Sql.Shared
         /// found a row below it carries on from that row; otherwise the sweep is over. A receive that read the anchor
         /// under an older generation leaves the sweep alone, because a lower sweep was requested while it ran.
         /// </summary>
-        public void Received(ReceiveAnchor usedAnchor, long? receivedRowVersion)
+        /// <param name="usedAnchor">The anchor the receive read before its query.</param>
+        /// <param name="receivedRowVersion">The row version of the received row, or <c>null</c> when the receive found none.</param>
+        /// <param name="receiveDuration">Duration of the receive query, for metrics.</param>
+        public void Received(ReceiveAnchor usedAnchor, long? receivedRowVersion, TimeSpan receiveDuration = default)
         {
+            bool sweepReceive;
+            var foundStrandedRow = false;
+            string strandedRowTrigger = null;
             lock (stateLock)
             {
-                var sweepReceive = sweepAnchor != NoSweep && usedAnchor.Generation == sweepGeneration;
+                sweepReceive = sweepAnchor != NoSweep && usedAnchor.Generation == sweepGeneration;
                 if (sweepReceive)
                 {
-                    if (receivedRowVersion < highestReceivedRowVersion)
+                    foundStrandedRow = receivedRowVersion < highestReceivedRowVersion;
+                    if (foundStrandedRow)
                     {
+                        strandedRowTrigger = sweepTrigger;
                         MoveSweepPast(receivedRowVersion.Value);
-                        return;
                     }
-
-                    sweepAnchor = NoSweep;
+                    else
+                    {
+                        sweepAnchor = NoSweep;
+                    }
                 }
 
-                if (receivedRowVersion is { } rowVersion)
+                if (!foundStrandedRow && receivedRowVersion is { } rowVersion)
                 {
                     AdvanceHighestReceived(rowVersion);
                 }
             }
+
+            if (metrics is null)
+            {
+                return;
+            }
+
+            var anchor = usedAnchor.FromSweep ? ReceiveAnchorKind.Sweep
+                : anchoringEnabled ? ReceiveAnchorKind.HighestReceived
+                : ReceiveAnchorKind.None;
+
+            if (receivedRowVersion is null)
+            {
+                metrics.NoMessageReceived(queue, anchor, receiveDuration);
+                return;
+            }
+
+            metrics.MessageReceived(queue, anchor, receiveDuration);
+            if (foundStrandedRow)
+            {
+                metrics.StrandedMessageReceived(queue, strandedRowTrigger);
+            }
         }
 
-        void RequestSweep(long seekAfter)
+        void RequestSweep(long seekAfter, string trigger)
         {
             if (seekAfter < sweepAnchor)
             {
                 sweepAnchor = seekAfter;
+                sweepTrigger = trigger;
             }
 
             sweepGeneration++;
@@ -167,11 +221,12 @@ namespace NServiceBus.Transport.Sql.Shared
         readonly Lock stateLock = new();
         long highestReceivedRowVersion;
         long sweepAnchor = NoSweep;
+        string sweepTrigger;
         long sweepGeneration;
     }
 
     /// <summary>
-    /// Where a receive seeks from, and the sweep generation the cursor was at when it was read.
+    /// Where a receive seeks from, the sweep generation the cursor was at when it was read, and whether it seeks from the sweep anchor.
     /// </summary>
-    readonly record struct ReceiveAnchor(long SeekAfter, long Generation = 0);
+    readonly record struct ReceiveAnchor(long SeekAfter, long Generation = 0, bool FromSweep = false);
 }
