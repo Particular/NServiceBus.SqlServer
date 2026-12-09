@@ -1,0 +1,186 @@
+The following nullable warnings are present in NServiceBus.Transport.SqlServer.csproj.
+Changes that make this list longer should not be approved.
+-----
+
+src/NServiceBus.Transport.Sql.Shared/Configuration/DbConnectionFactory.cs
+  CS8618: Non-nullable field 'openNewConnection' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+
+src/NServiceBus.Transport.Sql.Shared/Configuration/ValidationCheckResult.cs
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.Sql.Shared/DelayedDelivery/DelayedMessageTable.cs
+  CS8618: Non-nullable event 'OnStoreDelayedMessage' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the event as nullable.
+
+src/NServiceBus.Transport.Sql.Shared/DelayedDelivery/DueDelayedMessageProcessor.cs
+  CS8618: Non-nullable field 'dueDelayedMessageProcessorCircuitBreaker' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'moveDelayedMessagesCancellationTokenSource' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'moveDelayedMessagesTask' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8622: Nullability of reference types in type of parameter 'sender' of 'void DueDelayedMessageProcessor.OnDelayedMessageStored(object sender, DateTime dueTime)' doesn't match the target delegate 'EventHandler<DateTime>' (possibly because of nullability attributes).
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.Sql.Shared/DelayedDelivery/StoreDelayedMessageCommand.cs
+  CS8618: Non-nullable field 'headers' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+
+src/NServiceBus.Transport.Sql.Shared/FakePromotableResourceManager.cs
+  CS8602: Dereference of a possibly null reference.
+
+src/NServiceBus.Transport.Sql.Shared/PubSub/CachedSubscriptionStore.cs
+  CS8603: Possible null reference return.
+  CS8618: Non-nullable field 'cachedSubscriptions' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.Sql.Shared/PubSub/TopicNames.cs
+  CS8603: Possible null reference return.
+
+src/NServiceBus.Transport.Sql.Shared/Queuing/Message.cs
+  CS8601: Possible null reference assignment.
+  CS8618: Non-nullable property 'Headers' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+
+src/NServiceBus.Transport.Sql.Shared/Queuing/MessageReadResult.cs
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.Sql.Shared/Queuing/MessageRow.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8603: Possible null reference return.
+  CS8604: Possible null reference argument for parameter 'value' in 'void DbCommandExtensions.AddParameter(IDbCommand command, string name, DbType type, object value, int? size = null)'.
+  CS8618: Non-nullable field 'headers' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+
+src/NServiceBus.Transport.Sql.Shared/Queuing/SqlCommandExtensions.cs
+  CS8603: Possible null reference return.
+
+src/NServiceBus.Transport.Sql.Shared/Queuing/TableBasedQueue.cs
+  CS8618: Non-nullable field 'peekCommand' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+
+src/NServiceBus.Transport.Sql.Shared/Receiving/ExceptionHeaderHelper.cs
+  CS8601: Possible null reference assignment.
+
+src/NServiceBus.Transport.Sql.Shared/Receiving/FailureInfoStorage.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8601: Possible null reference assignment.
+  CS8602: Dereference of a possibly null reference.
+  CS8618: Non-nullable field 'trimTimer' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.Sql.Shared/Receiving/MessageReceiver.cs
+  CS8618: Non-nullable field 'concurrencyLimiter' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'errorQueue' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'inputQueue' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'limitations' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'messageProcessingCancellationTokenSource' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'messageProcessingCircuitBreaker' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'messageReceivingCancellationTokenSource' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'messageReceivingCircuitBreaker' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'messageReceivingTask' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'processStrategy' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.Sql.Shared/Receiving/ProcessStrategy.cs
+  CS8618: Non-nullable field 'ErrorQueue' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'criticalError' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'inputQueue' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'onError' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'onMessage' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+
+src/NServiceBus.Transport.Sql.Shared/Receiving/ProcessWithNativeTransaction.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+
+src/NServiceBus.Transport.Sql.Shared/Receiving/ProcessWithNoTransaction.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+
+src/NServiceBus.Transport.Sql.Shared/Receiving/ProcessWithTransactionScope.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8604: Possible null reference argument for parameter 'transaction' in 'TransportTransaction TransportTransactions.TransactionScope(Transaction transaction)'.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.Sql.Shared/Receiving/QueuePeeker.cs
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.Sql.Shared/Receiving/ReceiveCountdownEvent.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8602: Dereference of a possibly null reference.
+
+src/NServiceBus.Transport.Sql.Shared/Receiving/ReceiveCursor.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8604: Possible null reference argument for parameter 'trigger' in 'void ReceiveMetrics.StrandedMessageReceived(string queue, string trigger)'.
+  CS8618: Non-nullable field 'sweepTrigger' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+  CS8629: Nullable value type may be null.
+
+src/NServiceBus.Transport.Sql.Shared/Sending/MessageDispatcher.cs
+  CS8604: Possible null reference argument for parameter 'transaction' in 'Task MessageDispatcher.Dispatch(IEnumerable<UnicastTransportOperation> operations, DbConnection connection, DbTransaction transaction, CancellationToken cancellationToken)'.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.Sql.Shared/Sending/OperationSorter.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8604: Possible null reference argument for parameter 'defaultDispatch' in 'SortingResult.SortingResult(IEnumerable<UnicastTransportOperation> defaultDispatch, IEnumerable<UnicastTransportOperation> isolatedDispatch)'.
+  CS8604: Possible null reference argument for parameter 'isolatedDispatch' in 'SortingResult.SortingResult(IEnumerable<UnicastTransportOperation> defaultDispatch, IEnumerable<UnicastTransportOperation> isolatedDispatch)'.
+
+src/NServiceBus.Transport.Sql.Shared/TransportMeter.cs
+  CS8604: Possible null reference argument for parameter 'meterFactory' in 'TransportMeter.TransportMeter(IMeterFactory meterFactory)'.
+
+src/NServiceBus.Transport.SqlServer/Addressing/EndpointSchemaAndCatalogSettings.cs
+  CS8601: Possible null reference assignment.
+
+src/NServiceBus.Transport.SqlServer/Addressing/QueueAddress.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8603: Possible null reference return.
+  CS8604: Possible null reference argument for parameter 'catalogName' in 'QueueAddress.QueueAddress(string table, string schemaName, string catalogName)'.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SqlServer/Addressing/QueueAddressTranslator.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8604: Possible null reference argument for parameter 'Catalog' in 'AddressKey.AddressKey(string BaseAddress, string Discriminator, string Qualifier, string Schema, string Catalog)'.
+  CS8604: Possible null reference argument for parameter 'Schema' in 'AddressKey.AddressKey(string BaseAddress, string Discriminator, string Qualifier, string Schema, string Catalog)'.
+
+src/NServiceBus.Transport.SqlServer/Addressing/QueueSchemaAndCatalogOptions.cs
+  CS8601: Possible null reference assignment.
+
+src/NServiceBus.Transport.SqlServer/Addressing/SqlServerNameHelper.cs
+  CS8603: Possible null reference return.
+
+src/NServiceBus.Transport.SqlServer/Configuration/ConnectionPoolValidator.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8602: Dereference of a possibly null reference.
+
+src/NServiceBus.Transport.SqlServer/Configuration/DelayedDeliverySettings.cs
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SqlServer/ConnectionAttributesParser.cs
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SqlServer/ExceptionExtensions.cs
+  CS8604: Possible null reference argument for parameter 'ex' in 'bool ExceptionExtensions.IsCausedByCancellation(SqlException ex)'.
+
+src/NServiceBus.Transport.SqlServer/FakePromotableResourceManager.cs
+  CS8602: Dereference of a possibly null reference.
+
+src/NServiceBus.Transport.SqlServer/PubSub/SubscriptionTableName.cs
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SqlServer/Queuing/BodyParameter.cs
+  CS8602: Dereference of a possibly null reference.
+
+src/NServiceBus.Transport.SqlServer/Queuing/SqlTableBasedQueue.cs
+  CS8618: Non-nullable field 'cachedSendCommand' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SqlServer/SqlServerTransport.cs
+  CS8618: Non-nullable property 'ConnectionFactory' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'ConnectionString' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'DefaultCatalog' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'DelayedDeliveryQueue' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'ReceiveAddresses' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'SendingAddresses' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'SubscriptionTable' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SqlServer/SqlServerTransportInfrastructure.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8601: Possible null reference assignment.
+  CS8604: Possible null reference argument for parameter 'delayedQueueAddress' in 'Task QueueCreator.CreateQueueIfNecessary(string[] queueAddresses, CanonicalQueueAddress delayedQueueAddress, CancellationToken cancellationToken = default(CancellationToken))'.
+  CS8618: Non-nullable field 'addressTranslator' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'connectionFactory' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'dueDelayedMessageProcessor' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'subscriptionStore' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'tableBasedQueueCache' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'transportMeter' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
