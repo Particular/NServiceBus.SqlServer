@@ -3,13 +3,14 @@ namespace NServiceBus.Transport.Sql.Shared
     using System;
     using System.Collections.Concurrent;
     using System.Collections.Generic;
+    using System.Diagnostics.CodeAnalysis;
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
 
     class PolymorphicSubscriptionStore(SubscriptionTable subscriptionTable) : ISubscriptionStore
     {
-        public Task<List<string>> GetSubscribers(Type eventType, CancellationToken cancellationToken = default)
+        public Task<List<string>> GetSubscribers([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type eventType, CancellationToken cancellationToken = default)
         {
             var topics = GetTopics(eventType);
             return subscriptionTable.GetSubscribers([.. topics], cancellationToken);
@@ -19,15 +20,17 @@ namespace NServiceBus.Transport.Sql.Shared
 
         public Task Unsubscribe(string endpointName, Type eventType, CancellationToken cancellationToken = default) => subscriptionTable.Unsubscribe(endpointName, TopicName.From(eventType), cancellationToken);
 
-        IEnumerable<string> GetTopics(Type messageType) => eventTypeToTopicListMap.GetOrAdd(messageType, GenerateTopics);
+        IEnumerable<string> GetTopics([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type messageType) =>
+            // TODO: Current implementation static no-closure optimization in order to gain trimmability certainty - revisit later
+            eventTypeToTopicListMap.GetOrAdd(messageType, _ => GenerateTopics(messageType));
 
-        static string[] GenerateTopics(Type messageType) =>
+        static string[] GenerateTopics([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type messageType) =>
         [
             .. GenerateMessageHierarchy(messageType)
                 .Select(TopicName.From)
         ];
 
-        static IEnumerable<Type> GenerateMessageHierarchy(Type messageType)
+        static IEnumerable<Type> GenerateMessageHierarchy([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type messageType)
         {
             var t = messageType;
             while (t != null)
