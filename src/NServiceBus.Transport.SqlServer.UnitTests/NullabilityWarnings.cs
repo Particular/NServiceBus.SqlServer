@@ -45,7 +45,7 @@ public partial class NullabilityWarnings
         Approver.Verify(warnings);
     }
 
-    static async Task<string> BuildWithNullableEnabled(string projectPath, string repositoryRoot, CancellationToken cancellationToken = default)
+    static async Task<string> BuildWithNullableEnabled(string projectPath, string repositoryRoot, CancellationToken cancellationToken)
     {
         var startInfo = new ProcessStartInfo
         {
