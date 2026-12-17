@@ -15,7 +15,7 @@ namespace NServiceBus.Transport.Sql.Shared
             return subscriptionTable.GetSubscribers([.. topics], cancellationToken);
         }
 
-        public Task Subscribe(string endpointName, string endpointAddress, Type eventType, CancellationToken cancellationToken = default) => subscriptionTable.Subscribe(endpointName, endpointAddress, TopicName.From(eventType), cancellationToken);
+        public Task SubscribeAll(string endpointName, string endpointAddress, Type[] eventTypes, CancellationToken cancellationToken = default) => subscriptionTable.SubscribeAll(endpointName, endpointAddress, [.. eventTypes.Select(TopicName.From)], cancellationToken);
 
         public Task Unsubscribe(string endpointName, Type eventType, CancellationToken cancellationToken = default) => subscriptionTable.Unsubscribe(endpointName, TopicName.From(eventType), cancellationToken);
 

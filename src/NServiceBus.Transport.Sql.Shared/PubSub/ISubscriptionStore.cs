@@ -8,7 +8,7 @@ namespace NServiceBus.Transport.Sql.Shared
     interface ISubscriptionStore
     {
         Task<List<string>> GetSubscribers(Type eventType, CancellationToken cancellationToken = default);
-        Task Subscribe(string endpointName, string endpointAddress, Type eventType, CancellationToken cancellationToken = default);
+        Task SubscribeAll(string endpointName, string endpointAddress, Type[] eventTypes, CancellationToken cancellationToken = default);
         Task Unsubscribe(string endpointName, Type eventType, CancellationToken cancellationToken = default);
     }
 }

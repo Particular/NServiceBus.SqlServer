@@ -41,6 +41,23 @@ public class ParameterSizeTests
     }
 
     [Test]
+    public void Subscribe_all_parameters_should_have_a_fixed_size_regardless_of_length()
+    {
+        var command = new SqlCommand();
+
+        SubscriptionTable.PrepareSubscribeAllCommand(command, new SqlServerConstants().SubscribeAllText, "[dbo].[SubscriptionRouting]", "Endpoint", "endpoint@[dbo]@[nservicebus]", ["A.B", "Namespace.Events.SomeEvent"]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(command.CommandText, Does.Contain("(VALUES (@Topic_0), (@Topic_1))"));
+            Assert.That(command.Parameters["Endpoint"].Size, Is.EqualTo(4000));
+            Assert.That(command.Parameters["QueueAddress"].Size, Is.EqualTo(4000));
+            Assert.That(command.Parameters["Topic_0"].Size, Is.EqualTo(4000));
+            Assert.That(command.Parameters["Topic_1"].Size, Is.EqualTo(4000));
+        }
+    }
+
+    [Test]
     public void Topic_parameters_should_bind_a_null_topic_as_null()
     {
         var command = new SqlCommand();

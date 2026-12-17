@@ -11,7 +11,7 @@ interface ISqlConstants
     string CreateQueueText { get; set; }
     string CreateDelayedMessageStoreText { get; set; }
     string CreateSubscriptionTableText { get; set; }
-    string SubscribeText { get; set; }
+    string SubscribeAllText { get; set; }
     string GetSubscribersText { get; set; }
     string UnsubscribeText { get; set; }
 }
