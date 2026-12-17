@@ -171,20 +171,18 @@ CREATE TABLE IF NOT EXISTS {0} (
 ) WITH (fillfactor=100)
 ";
 
-    public string SubscribeText { get; set; } = @"
-INSERT INTO {0}
+    public string SubscribeAllText { get; set; } = @"
+INSERT INTO {0} AS target
 (
     QueueAddress,
     Topic,
     Endpoint
 )
-VALUES
-(
-    @QueueAddress,
-    @Topic,
-    @Endpoint
-)
-ON CONFLICT (Endpoint, Topic) DO UPDATE SET QueueAddress = @QueueAddress
+SELECT @QueueAddress, Topic, @Endpoint
+FROM (VALUES {1}) AS topics (Topic)
+ORDER BY Topic
+ON CONFLICT (Endpoint, Topic) DO UPDATE SET QueueAddress = EXCLUDED.QueueAddress
+WHERE target.QueueAddress <> EXCLUDED.QueueAddress
 ;";
 
     public string GetSubscribersText { get; set; } = @"

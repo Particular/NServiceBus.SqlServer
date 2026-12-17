@@ -38,7 +38,7 @@ public class CachedSubscriptionStoreTests
         public Task<List<string>> GetSubscribers(Type eventType, CancellationToken cancellationToken = default) =>
             GetSubscribersAction(eventType, cancellationToken);
 
-        public Task Subscribe(string endpointName, string endpointAddress, Type eventType,
+        public Task SubscribeAll(string endpointName, string endpointAddress, Type[] eventTypes,
             CancellationToken cancellationToken = default) =>
             throw new NotImplementedException();
 

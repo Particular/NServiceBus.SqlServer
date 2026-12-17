@@ -8,9 +8,7 @@ namespace NServiceBus.Transport.Sql.Shared
 
     class SubscriptionManager(ISubscriptionStore subscriptionStore, string endpointName, string localAddress) : ISubscriptionManager
     {
-        public Task Subscribe(MessageMetadata eventType, CancellationToken cancellationToken = default) => subscriptionStore.Subscribe(endpointName, localAddress, eventType.MessageType, cancellationToken);
-
-        public Task SubscribeAll(MessageMetadata[] eventTypes, ContextBag context, CancellationToken cancellationToken = default) => Task.WhenAll(eventTypes.Select(et => Subscribe(et, cancellationToken)));
+        public Task SubscribeAll(MessageMetadata[] eventTypes, ContextBag context, CancellationToken cancellationToken = default) => subscriptionStore.SubscribeAll(endpointName, localAddress, [.. eventTypes.Select(et => et.MessageType)], cancellationToken);
 
         public Task Unsubscribe(MessageMetadata eventType, ContextBag context, CancellationToken cancellationToken = default) => subscriptionStore.Unsubscribe(endpointName, eventType.MessageType, cancellationToken);
     }

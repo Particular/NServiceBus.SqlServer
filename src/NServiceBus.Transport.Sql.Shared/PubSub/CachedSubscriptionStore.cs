@@ -20,16 +20,19 @@ namespace NServiceBus.Transport.Sql.Shared
             return await cachedSubscriptions.EnsureFresh(cancellationToken).ConfigureAwait(false);
         }
 
-        public async Task Subscribe(string endpointName, string endpointAddress, Type eventType, CancellationToken cancellationToken = default)
+        public async Task SubscribeAll(string endpointName, string endpointAddress, Type[] eventTypes, CancellationToken cancellationToken = default)
         {
             try
             {
-                await inner.Subscribe(endpointName, endpointAddress, eventType, cancellationToken).ConfigureAwait(false);
+                await inner.SubscribeAll(endpointName, endpointAddress, eventTypes, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
-                await Clear(CacheKey(eventType))
-                    .ConfigureAwait(false);
+                foreach (var eventType in eventTypes)
+                {
+                    await Clear(CacheKey(eventType))
+                        .ConfigureAwait(false);
+                }
             }
         }
 

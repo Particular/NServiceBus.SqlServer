@@ -386,13 +386,18 @@ END CATCH;
 
 EXEC sp_releaseapplock @Resource = '{0}_lock'";
 
-        public string SubscribeText { get; set; } = @"
+        // Note: DISTINCT because SQL Server, with a case insensitive collation, would fail to insert topics that differ only by case
+        public string SubscribeAllText { get; set; } = @"
 MERGE {0} WITH (HOLDLOCK, TABLOCK) AS target
-USING(SELECT @Endpoint AS Endpoint, @QueueAddress AS QueueAddress, @Topic AS Topic) AS source
+USING
+(
+    SELECT DISTINCT @Endpoint AS Endpoint, @QueueAddress AS QueueAddress, Topic
+    FROM (VALUES {1}) AS topics (Topic)
+) AS source
 ON target.Endpoint = source.Endpoint
 AND target.Topic = source.Topic
 WHEN MATCHED AND target.QueueAddress <> source.QueueAddress THEN
-UPDATE SET QueueAddress = @QueueAddress
+UPDATE SET QueueAddress = source.QueueAddress
 WHEN NOT MATCHED THEN
 INSERT
 (
@@ -402,9 +407,9 @@ INSERT
 )
 VALUES
 (
-    @QueueAddress,
-    @Topic,
-    @Endpoint
+    source.QueueAddress,
+    source.Topic,
+    source.Endpoint
 );";
 
         public string GetSubscribersText { get; set; } = @"
