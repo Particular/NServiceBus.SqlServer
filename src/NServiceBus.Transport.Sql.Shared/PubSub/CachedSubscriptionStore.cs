@@ -4,21 +4,24 @@ namespace NServiceBus.Transport.Sql.Shared
     using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Diagnostics.CodeAnalysis;
     using System.Threading;
     using System.Threading.Tasks;
 
 
     sealed class CachedSubscriptionStore(ISubscriptionStore inner, TimeSpan cacheFor) : ISubscriptionStore, IDisposable
     {
-        public async Task<List<string>> GetSubscribers(Type eventType, CancellationToken cancellationToken = default)
+        public async Task<List<string>> GetSubscribers([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type eventType, CancellationToken cancellationToken = default)
         {
             var cacheKey = CacheKey(eventType);
             var cachedSubscriptions = Cache.GetOrAdd(cacheKey,
-                static (_, state) => new CachedSubscriptions(state.inner, state.eventType, state.cacheFor),
-                (inner, eventType, cacheFor));
+                static (_, state) => new CachedSubscriptions(state.Inner, state.EventType, state.CacheFor),
+                new FactoryArg(inner, eventType, cacheFor));
 
             return await cachedSubscriptions.EnsureFresh(cancellationToken).ConfigureAwait(false);
         }
+
+        record FactoryArg(ISubscriptionStore Inner, [property: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type EventType, TimeSpan CacheFor);
 
         public async Task Subscribe(string endpointName, string endpointAddress, Type eventType, CancellationToken cancellationToken = default)
         {
@@ -69,7 +72,7 @@ namespace NServiceBus.Transport.Sql.Shared
 
         readonly ConcurrentDictionary<string, CachedSubscriptions> Cache = new();
 
-        sealed class CachedSubscriptions(ISubscriptionStore store, Type eventType, TimeSpan cacheFor) : IDisposable
+        sealed class CachedSubscriptions(ISubscriptionStore store, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type eventType, TimeSpan cacheFor) : IDisposable
         {
             readonly SemaphoreSlim fetchSemaphore = new(1, 1);
 
